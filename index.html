@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EnviData Thailand</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,10 +17,8 @@
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2c3.5 4.2 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 2.5-6.8 6-11z" fill="currentColor"/></svg>
-      </span>
-      <span>envi<b>data</b></span>
+      <img class="brand-mark" src="assets/logo.svg" alt="">
+      <span>Envi<b>Data</b></span>
     </div>
 
     <nav class="nav">
@@ -35,6 +34,10 @@
         <a href="#dashboard/river" data-tab="river">คุณภาพน้ำแหล่งน้ำ <span class="src">PCD</span></a>
         <a href="#dashboard/tap" data-tab="tap">คุณภาพน้ำประปา <span class="src">MWA</span></a>
       </div>
+      <a href="#builder" data-route="builder" class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zm0 6h8v10H3zm10 0h8v4h-8zm0 6h8v4h-8z"/></svg>
+        สร้างตารางข้อมูล
+      </a>
       <a href="#dictionary" data-route="dictionary" class="nav-item">
         <svg viewBox="0 0 24 24"><path d="M6 2h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 4v2h9V6zm0 4v2h9v-2zm0 4v2h6v-2z"/></svg>
         คำอธิบายข้อมูล
@@ -67,6 +70,12 @@
       </div>
     </header>
 
+    <div class="disclaimer" role="note">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z"/></svg>
+      <p><b>คำเตือน:</b> ข้อมูลสิ่งแวดล้อมนี้ เป็นการรวบรวมข้อมูลจากหน่วยงานต่างๆ ที่เกี่ยวข้อง ผู้ใช้งานต้องทำความเข้าใจก่อนนำข้อมูลไปใช้งานทุกครั้ง
+        <a href="#dictionary">อ่านคำอธิบายข้อมูล →</a></p>
+    </div>
+
     <!-- ---------- DASHBOARD ---------- -->
     <section class="view" id="view-dashboard">
       <div class="tabs" role="tablist">
@@ -79,30 +88,111 @@
 
       <!-- Overview -->
       <div class="panel" data-panel="overview">
-        <div class="hero">
-          <div class="hero-card">
-            <div class="kpi-row" id="ov-kpis"></div>
-            <div class="hero-chart-head">
-              <div class="card-title">อุณหภูมิเฉลี่ยรายวัน ทุกสถานี <span class="muted">(°C, <span id="ov-days"></span>)</span></div>
-              <div class="legend" id="ov-legend"></div>
-            </div>
-            <div class="chart-box tall"><canvas id="ov-chart"></canvas></div>
-            <div class="std-note" id="ov-std"></div>
-          </div>
+        <!-- animated dataset selector -->
+        <div class="scenes" role="tablist" aria-label="เลือกชุดข้อมูล">
+          <button class="scene ds-tmd" data-ds="tmd" role="tab">
+            <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g class="a-spin" style="transform-origin:90px 52px">
+                <circle cx="90" cy="52" r="22" fill="#ffb347"/>
+                <g stroke="#ffb347" stroke-width="5" stroke-linecap="round">
+                  <line x1="90" y1="14" x2="90" y2="22"/><line x1="90" y1="82" x2="90" y2="90"/><line x1="52" y1="52" x2="60" y2="52"/><line x1="120" y1="52" x2="128" y2="52"/>
+                  <line x1="63" y1="25" x2="69" y2="31"/><line x1="111" y1="73" x2="117" y2="79"/><line x1="63" y1="79" x2="69" y2="73"/><line x1="111" y1="31" x2="117" y2="25"/>
+                </g>
+              </g>
+              <g class="a-drift" fill="#fff"><ellipse cx="180" cy="58" rx="40" ry="16"/><circle cx="165" cy="48" r="16"/><circle cx="192" cy="42" r="20"/></g>
+              <g class="a-drift2" fill="#ffffffcc"><ellipse cx="240" cy="28" rx="26" ry="9"/><circle cx="232" cy="22" r="10"/></g>
+              <path d="M0 110 Q60 92 120 106 T300 100 V128 H0Z" fill="#f4b67f"/>
+              <path d="M0 118 Q80 104 160 116 T300 112 V128 H0Z" fill="#eb9a5a"/>
+            </svg>
+            <div class="scene-cap"><div><div class="t">สภาพอากาศ</div><div class="s" data-sub="tmd">กรมอุตุนิยมวิทยา</div></div></div>
+          </button>
+          <button class="scene ds-air" data-ds="air" role="tab">
+            <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect class="a-haze" x="0" y="0" width="300" height="128" fill="#c9b8c3" opacity=".45"/>
+              <g fill="#9b8a96">
+                <rect x="40" y="70" width="70" height="40"/><rect x="52" y="38" width="12" height="34"/><rect x="80" y="48" width="12" height="24"/>
+                <rect x="150" y="80" width="30" height="30"/><rect x="186" y="62" width="26" height="48"/><rect x="218" y="74" width="34" height="36"/><rect x="258" y="56" width="22" height="54"/>
+              </g>
+              <g fill="#b9a7b3">
+                <circle class="a-smoke" cx="58" cy="32" r="8"/><circle class="a-smoke" cx="58" cy="32" r="8" style="animation-delay:1.2s"/><circle class="a-smoke" cx="58" cy="32" r="8" style="animation-delay:2.4s"/>
+                <circle class="a-smoke" cx="86" cy="42" r="7" style="animation-delay:.6s"/><circle class="a-smoke" cx="86" cy="42" r="7" style="animation-delay:1.8s"/><circle class="a-smoke" cx="86" cy="42" r="7" style="animation-delay:3s"/>
+              </g>
+              <g fill="#e87ba4" opacity=".7">
+                <circle class="a-bob" cx="140" cy="30" r="3"/><circle class="a-bob" cx="170" cy="44" r="2.5" style="animation-delay:.7s"/><circle class="a-bob" cx="220" cy="26" r="3.5" style="animation-delay:1.3s"/><circle class="a-bob" cx="250" cy="40" r="2" style="animation-delay:.3s"/><circle class="a-bob" cx="120" cy="54" r="2" style="animation-delay:1.8s"/>
+              </g>
+              <rect x="0" y="110" width="300" height="18" fill="#a8949f"/>
+            </svg>
+            <div class="scene-cap"><div><div class="t">คุณภาพอากาศ</div><div class="s" data-sub="air">กรมควบคุมมลพิษ</div></div></div>
+          </button>
+          <button class="scene ds-pcd" data-ds="pcd" role="tab">
+            <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <path d="M0 60 L50 30 L90 52 L140 20 L200 54 L250 34 L300 50 V70 H0Z" fill="#a9cdf0"/>
+              <path d="M0 66 Q40 56 90 64 T190 60 T300 62 V80 H0Z" fill="#7fb6e8"/>
+              <g class="a-wave"><path d="M0 84 q15 -8 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 V128 H0Z" fill="#4f95dc"/></g>
+              <g class="a-fish" fill="#ffffffaa"><path d="M60 104 q10 -7 20 0 q-10 7 -20 0z M80 104 l7 -5 v10z"/></g>
+              <g class="a-wave2"><path d="M0 100 q20 -7 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V128 H0Z" fill="#2a78d6"/></g>
+            </svg>
+            <div class="scene-cap"><div><div class="t">คุณภาพน้ำแหล่งน้ำ</div><div class="s" data-sub="pcd">กรมควบคุมมลพิษ</div></div></div>
+          </button>
+          <button class="scene ds-mwa" data-ds="mwa" role="tab">
+            <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g stroke="#ffffff" stroke-width="2" opacity=".7"><line x1="0" y1="42" x2="300" y2="42"/><line x1="0" y1="84" x2="300" y2="84"/><line x1="60" y1="0" x2="60" y2="42"/><line x1="180" y1="0" x2="180" y2="42"/><line x1="120" y1="42" x2="120" y2="84"/><line x1="240" y1="42" x2="240" y2="84"/></g>
+              <rect x="60" y="22" width="14" height="30" rx="3" fill="#6f8a80"/>
+              <path d="M70 30 h70 a22 22 0 0 1 22 22 v6 h-16 v-6 a6 6 0 0 0 -6 -6 h-70z" fill="#8aa69b"/>
+              <rect x="144" y="56" width="20" height="7" rx="2" fill="#6f8a80"/>
+              <rect x="94" y="16" width="38" height="8" rx="4" fill="#1baf7a"/><rect x="110" y="20" width="6" height="12" fill="#1baf7a"/>
+              <path class="a-drop" d="M154 64 c4 6 6 9 6 12 a6 6 0 0 1 -12 0 c0 -3 2 -6 6 -12z" fill="#1baf7a"/>
+              <path class="a-drop" d="M154 64 c4 6 6 9 6 12 a6 6 0 0 1 -12 0 c0 -3 2 -6 6 -12z" fill="#1baf7a" style="animation-delay:.9s"/>
+              <path d="M130 100 h48 l-5 28 h-38z" fill="#ffffffcc" stroke="#9fd8c2" stroke-width="2"/>
+              <path d="M132 110 h44 l-3.2 18 h-37.6z" fill="#8fd6bb"/>
+              <ellipse class="a-ripple" cx="154" cy="110" rx="14" ry="2.5" fill="none" stroke="#1baf7a" stroke-width="1.5"/>
+              <ellipse class="a-ripple" cx="154" cy="110" rx="14" ry="2.5" fill="none" stroke="#1baf7a" stroke-width="1.5" style="animation-delay:.9s"/>
+              <g class="a-bob"><circle cx="232" cy="72" r="16" fill="#ffffff"/><path d="M224 72 l6 6 l11 -12" fill="none" stroke="#1baf7a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+            </svg>
+            <div class="scene-cap"><div><div class="t">คุณภาพน้ำประปา</div><div class="s" data-sub="mwa">การประปานครหลวง</div></div></div>
+          </button>
         </div>
 
-        <div class="grid-4" id="ov-sources"></div>
-
-        <div class="card">
-          <div class="card-head">
+        <!-- selected dataset -->
+        <section class="ds-section" id="ov-panel">
+          <div class="ds-head">
             <div>
-              <div class="card-title">ตำแหน่งสถานีตรวจวัดทั้งหมด</div>
-              <div class="card-sub">คลิกที่จุดเพื่อดูค่าล่าสุดของสถานี</div>
+              <div class="ds-title"><span id="ov-title"></span> <small id="ov-sheet"></small></div>
+              <div class="ds-meta" id="ov-meta"></div>
             </div>
-            <div class="legend" id="ov-map-legend"></div>
+            <div class="ds-actions" id="ov-actions"></div>
           </div>
-          <div class="map" id="ov-map"></div>
-        </div>
+          <div class="ds-ctrl">
+            <span class="small" style="color:var(--ink-2);font-weight:600">ตัวแปร</span>
+            <div class="var-pills" id="ov-vars"></div>
+            <span class="spacer"></span>
+            <label class="field-inline" id="ov-area-wrap">พื้นที่ <select id="ov-area"></select></label>
+            <label class="field-inline">ช่วงเวลา <select id="ov-range"><option value="30">30 วันล่าสุด</option><option value="90">90 วันล่าสุด</option><option value="all">ทั้งหมด</option></select></label>
+          </div>
+          <div class="ds-body">
+            <div class="b-map">
+              <div class="col-title" id="ov-map-title"></div>
+              <div class="map big" id="ov-map"></div>
+              <div class="map-legend" id="ov-map-legend"></div>
+            </div>
+            <div class="b-side">
+              <div class="col-title" id="ov-stat-title"></div>
+              <div id="ov-stats"></div>
+              <div class="col-title" style="margin-top:18px">สถานะเทียบเกณฑ์รายสถานี</div>
+              <div class="stack" id="ov-stack"></div>
+              <div class="lvl" id="ov-lvl"></div>
+            </div>
+            <div class="b-chart">
+              <div class="col-title" id="ov-chart-title"></div>
+              <div class="chart-box"><canvas id="ov-chart"></canvas></div>
+              <div class="std-note" id="ov-std"></div>
+            </div>
+            <div class="b-rank">
+              <div class="col-title" id="ov-rank-title"></div>
+              <div class="rank" id="ov-rank"></div>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- Weather -->
@@ -251,6 +341,80 @@
       </div>
     </section>
 
+    <!-- ---------- TABLE BUILDER ---------- -->
+    <section class="view" id="view-builder">
+      <div class="tb">
+        <div class="steps">
+          <div class="card step">
+            <div class="step-h"><span class="step-n">1</span><span class="step-t">ชุดข้อมูล</span></div>
+            <div class="chips" id="b-ds"></div>
+          </div>
+          <div class="card step">
+            <div class="step-h"><span class="step-n">2</span><span class="step-t">พื้นที่และสถานี</span><span class="step-s" id="b-st-count"></span></div>
+            <div class="sub-l">ภาค</div>
+            <div class="chips" id="b-region"></div>
+            <div class="sub-l">สถานี <a href="javascript:void 0" id="b-all">เลือกทั้งหมด / ยกเลิก</a></div>
+            <input class="search" id="b-search" placeholder="ค้นหาชื่อสถานีหรือจังหวัด…">
+            <div class="st-list" id="b-stations"></div>
+          </div>
+          <div class="card step">
+            <div class="step-h"><span class="step-n">3</span><span class="step-t">ช่วงเวลาและความละเอียด</span></div>
+            <div class="row-2">
+              <label class="field">ตั้งแต่วันที่<input type="date" id="b-from"></label>
+              <label class="field">ถึงวันที่<input type="date" id="b-to"></label>
+            </div>
+            <div class="chips" style="margin-top:-4px">
+              <button class="chip" data-preset="30">30 วันล่าสุด</button><button class="chip" data-preset="90">90 วันล่าสุด</button><button class="chip" data-preset="all">ทั้งหมดที่มี</button>
+            </div>
+            <div class="sub-l">ความละเอียดของเวลา</div>
+            <div class="seg" id="b-grain"><button data-v="day">รายวัน</button><button data-v="week">รายสัปดาห์</button><button data-v="month">รายเดือน</button><button data-v="year">รายปี</button></div>
+            <div class="cover" id="b-cover"></div>
+          </div>
+          <div class="card step">
+            <div class="step-h"><span class="step-n">4</span><span class="step-t">การจัดกลุ่มแถว</span></div>
+            <div class="seg" id="b-group"><button data-v="station">รายสถานี</button><button data-v="province">รวมรายจังหวัด</button><button data-v="region">รวมรายภาค</button><button data-v="all">รวมทั้งหมด</button></div>
+            <div class="hint">“รวม” = นำค่าของหลายสถานีมาคำนวณร่วมกันในแต่ละช่วงเวลา</div>
+            <div id="b-combine"></div>
+            <div class="sub-l" id="b-g-title"></div>
+            <div class="g-list" id="b-g-list"></div>
+          </div>
+          <div class="card step">
+            <div class="step-h"><span class="step-n">5</span><span class="step-t">ตัวแปรและค่าสถิติ</span><span class="step-s" id="b-col-count"></span></div>
+            <div class="table-wrap" style="max-height:none"><table class="mx" id="b-vars"></table></div>
+            <div class="hint" id="b-stat-hint"></div>
+          </div>
+        </div>
+
+        <div class="result">
+          <div class="sumbar">
+            <div class="tile"><div class="label">สถานี</div><div class="value" id="b-r-st">0</div></div>
+            <div class="tile"><div class="label">ช่วงเวลา</div><div class="value" id="b-r-per">0</div><div class="note" id="b-r-per-n"></div></div>
+            <div class="tile"><div class="label">คอลัมน์</div><div class="value" id="b-r-col">0</div></div>
+            <div class="tile"><div class="label">จำนวนแถว</div><div class="value" id="b-r-rows">0</div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><div class="card-title">คำขอของคุณ</div></div></div>
+            <div class="q" id="b-q"></div>
+          </div>
+          <div class="card prev">
+            <div class="card-head">
+              <div><div class="card-title">ตัวอย่างตาราง</div><div class="card-sub" id="b-prev-sub"></div></div>
+              <div class="actions">
+                <button class="btn btn-ghost" id="b-link">คัดลอกลิงก์คำขอ</button>
+                <button class="btn btn-ghost" id="b-save">บันทึกเป็นแม่แบบ</button>
+                <button class="btn btn-dark" id="b-dl">ดาวน์โหลด CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap"><table class="table" id="b-table"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><div class="card-title">แม่แบบที่บันทึกไว้</div><div class="card-sub">เก็บไว้ในเบราว์เซอร์นี้ · คลิกเพื่อโหลดการตั้งค่ากลับมาใช้ซ้ำ</div></div></div>
+            <div class="tpl" id="b-tpl"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ---------- DICTIONARY ---------- -->
     <section class="view" id="view-dictionary">
       <div class="intro">
@@ -292,7 +456,7 @@
   <div class="modal-backdrop" data-close></div>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-head">
-      <div class="brand small"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2c3.5 4.2 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 2.5-6.8 6-11z" fill="currentColor"/></svg></span><span>envi<b>data</b></span></div>
+      <div class="brand small"><img class="brand-mark" src="assets/logo.svg" alt=""><span>Envi<b>Data</b></span></div>
       <button class="icon-btn" data-close aria-label="ปิด">✕</button>
     </div>
 
@@ -362,5 +526,6 @@
 <script src="assets/standards.js"></script>
 <script src="assets/sample-data.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/builder.js"></script>
 </body>
 </html>

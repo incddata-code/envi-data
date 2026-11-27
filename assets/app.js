@@ -122,6 +122,85 @@
     conductivity_uScm: ["ค่าการนำไฟฟ้า", "µS/cm", 1], salinity_gL: ["ความเค็ม", "g/L", 3], chloride_mgL: ["คลอไรด์", "mg/L", 1]
   };
 
+  /* ---------------- geography: province → region ---------------- */
+  const REGIONS = ["ภาคเหนือ", "ภาคตะวันออกเฉียงเหนือ", "ภาคกลาง", "ภาคตะวันออก", "ภาคตะวันตก", "ภาคใต้"];
+  const REGION_OF = {};
+  [
+    ["ภาคเหนือ", "เชียงราย เชียงใหม่ น่าน พะเยา แพร่ แม่ฮ่องสอน ลำปาง ลำพูน อุตรดิตถ์"],
+    ["ภาคตะวันออกเฉียงเหนือ", "กาฬสินธุ์ ขอนแก่น ชัยภูมิ นครพนม นครราชสีมา บึงกาฬ บุรีรัมย์ มหาสารคาม มุกดาหาร ยโสธร ร้อยเอ็ด เลย ศรีสะเกษ สกลนคร สุรินทร์ หนองคาย หนองบัวลำภู อำนาจเจริญ อุดรธานี อุบลราชธานี"],
+    ["ภาคกลาง", "กรุงเทพมหานคร กำแพงเพชร ชัยนาท นครนายก นครปฐม นครสวรรค์ นนทบุรี ปทุมธานี พระนครศรีอยุธยา พิจิตร พิษณุโลก เพชรบูรณ์ ลพบุรี สมุทรปราการ สมุทรสงคราม สมุทรสาคร สิงห์บุรี สุโขทัย สุพรรณบุรี สระบุรี อ่างทอง อุทัยธานี"],
+    ["ภาคตะวันออก", "จันทบุรี ฉะเชิงเทรา ชลบุรี ตราด ปราจีนบุรี ระยอง สระแก้ว"],
+    ["ภาคตะวันตก", "กาญจนบุรี ตาก ประจวบคีรีขันธ์ เพชรบุรี ราชบุรี"],
+    ["ภาคใต้", "กระบี่ ชุมพร ตรัง นครศรีธรรมราช นราธิวาส ปัตตานี พังงา พัทลุง ภูเก็ต ยะลา ระนอง สงขลา สตูล สุราษฎร์ธานี"]
+  ].forEach(([reg, list]) => list.split(" ").forEach((p) => { REGION_OF[p] = reg; }));
+  const normProv = (s) => {
+    s = String(s || "").trim().replace(/^จ\.\s*/, "").replace(/^จังหวัด\s*/, "");
+    if (/^(กรุงเทพ|กทม)/.test(s)) return "กรุงเทพมหานคร";
+    if (s === "อยุธยา") return "พระนครศรีอยุธยา";
+    return s;
+  };
+  const normRegion = (s) => { s = String(s || "").trim(); if (!s) return ""; return s.startsWith("ภาค") ? s : "ภาค" + s; };
+  // one common shape for every dataset: name / province / region / lat / lng
+  function stationInfo(key, r) {
+    if (key === "tmd") { const p = normProv(r.Province); return { name: r.StationNameThai, prov: p, reg: REGION_OF[p] || "ไม่ระบุภาค", lat: num(r.Latitude), lng: num(r.Longitude) }; }
+    if (key === "air") { const p = normProv(airProv(r)); return { name: r.nameTH, prov: p, reg: REGION_OF[p] || "ไม่ระบุภาค", lat: num(r.lat), lng: num(r.long) }; }
+    if (key === "pcd") { const p = normProv(r.province_name); return { name: r.station_name, prov: p, reg: REGION_OF[p] || normRegion(r.region_name) || "ไม่ระบุภาค", lat: num(r.lat), lng: num(r.lng) }; }
+    return { name: r.stationName || r.stationCode, prov: "เขตบริการ กปน.", reg: "ภาคกลาง", lat: num(r.latitude), lng: num(r.longitude) };
+  }
+
+  /* ---------------- variables shown on the overview & table builder ---------------- */
+  const VARS = {
+    tmd: [
+      { k: "MaxTemperature", l: "อุณหภูมิสูงสุด", u: "°C", d: 1, std: "MaxTemperature", worst: "hi" },
+      { k: "MinTemperature", l: "อุณหภูมิต่ำสุด", u: "°C", d: 1, std: "MinTemperature", worst: "lo" },
+      { k: "TempAvg", l: "อุณหภูมิเฉลี่ย", u: "°C", d: 1, worst: "hi", note: "คำนวณจาก (สูงสุด + ต่ำสุด) / 2",
+        f: (r) => { const a = num(r.MaxTemperature), b = num(r.MinTemperature); return a == null || b == null ? null : (a + b) / 2; } },
+      { k: "Temperature", l: "อุณหภูมิ 07:00 น.", u: "°C", d: 1, worst: "hi" },
+      { k: "Rainfall", l: "ปริมาณฝน 24 ชม.", u: "มม.", d: 1, std: "Rainfall", worst: "hi", bar: true },
+      { k: "RelativeHumidity", l: "ความชื้นสัมพัทธ์", u: "%", d: 0, worst: "hi" },
+      { k: "WindSpeed", l: "ความเร็วลม", u: "กม./ชม.", d: 1, worst: "hi" },
+      { k: "MeanSeaLevelPressure", l: "ความกดอากาศ", u: "hPa", d: 1, worst: "hi" }
+    ],
+    air: Object.entries(A_PARAMS).map(([k, v]) => ({ k, l: v[0], u: v[1], d: v[2], std: k, worst: "hi" })),
+    pcd: Object.entries(R_PARAMS).map(([k, v]) => ({ k, field: `avg_${k}_value`, l: v[0], u: v[1], d: v[2], std: k, worst: k === "do" ? "lo" : "hi" })),
+    mwa: Object.entries(T_PARAMS).map(([k, v]) => ({ k, l: v[0], u: v[1], d: v[2], std: k, worst: k === "free_chlorine_mgL" ? "lo" : "hi" }))
+  };
+  const val = (r, v) => v.f ? v.f(r) : num(r[v.field || v.k]);
+  const ID_COLOR = { tmd: "#eb6834", air: "#e87ba4", pcd: "#2a78d6", mwa: "#1baf7a" };
+
+  // status classes per variable: [label, colour, test(v)] — first match wins
+  const band = (labels, colors, cuts) => labels.map((l, i) => [l, colors[i], (v) => i === cuts.length || v <= cuts[i]]);
+  const AQI5 = ["--aqi1", "--aqi2", "--aqi3", "--aqi4", "--aqi5"];
+  const aqiBand = (cuts, u) => band(["ดีมาก", "ดี", "ปานกลาง", "เริ่มมีผลกระทบ", "มีผลกระทบ"].map((l, i) => {
+    const r = i === 0 ? `0–${cuts[0]}` : i < cuts.length ? `${cuts[i - 1]}–${cuts[i]}` : `> ${cuts[cuts.length - 1]}`;
+    return `${l} (${r}${u ? " " + u : ""})`;
+  }), AQI5, cuts);
+  const LEVELS = {
+    tmd: {
+      MaxTemperature: band(["ปกติ (< 35 °C)", "ร้อน (35–39.9 °C)", "ร้อนจัด (≥ 40 °C)"], ["--good", "--serious", "--critical"], [34.99, 39.99]),
+      TempAvg: band(["< 35 °C", "≥ 35 °C"], ["--good", "--serious"], [34.99]),
+      MinTemperature: [["หนาวจัด (< 8 °C)", "#0d366b", (v) => v < 8], ["หนาว (8–15.9 °C)", "#1c5cab", (v) => v < 16], ["เย็น (16–22.9 °C)", "#5598e7", (v) => v < 23], ["ปกติ (≥ 23 °C)", "--good", () => true]],
+      Rainfall: [["ไม่มีฝน/เล็กน้อย (< 10 มม.)", "#9ec5f4", (v) => v < 10], ["ปานกลาง (10–35 มม.)", "#3987e5", (v) => v <= 35], ["หนัก (35.1–90 มม.)", "#1c5cab", (v) => v <= 90], ["หนักมาก (> 90 มม.)", "#0d366b", () => true]]
+    },
+    air: {
+      AQI: aqiBand([25, 50, 100, 200], ""), PM25: aqiBand([15, 25, 37.5, 75], "µg/m³"), PM10: aqiBand([50, 80, 120, 180], "µg/m³"),
+      O3: aqiBand([35, 50, 70, 120], "ppb"), CO: aqiBand([4.4, 6.4, 9, 30], "ppm"), NO2: aqiBand([60, 106, 170, 340], "ppb"), SO2: aqiBand([100, 200, 300, 400], "ppb")
+    },
+    pcd: {
+      do: [["ดี (≥ 6)", "--good", (v) => v >= 6], ["พอใช้ (4–6)", "--warning", (v) => v >= 4], ["เสื่อมโทรม (2–4)", "--serious", (v) => v >= 2], ["เสื่อมโทรมมาก (< 2)", "--critical", () => true]],
+      bod: band(["ดี (≤ 1.5)", "พอใช้ (≤ 2)", "เสื่อมโทรม (≤ 4)", "เสื่อมโทรมมาก (> 4)"], ["--good", "--warning", "--serious", "--critical"], [1.5, 2, 4]),
+      nh4n: band(["ผ่านเกณฑ์ (≤ 0.5)", "เกินเกณฑ์ (> 0.5)"], ["--good", "--critical"], [0.5]),
+      ph: [["อยู่ในช่วง 5–9", "--good", (v) => v >= 5 && v <= 9], ["นอกช่วง 5–9", "--critical", () => true]]
+    },
+    mwa: {
+      free_chlorine_mgL: [["≥ 0.5 mg/L", "--good", (v) => v >= 0.5], ["0.2–0.5 mg/L", "--warning", (v) => v >= 0.2], ["ต่ำกว่า 0.2 mg/L", "--critical", () => true]],
+      turbidity_NTU: band(["≤ 1 NTU", "1–4 NTU", "> 4 NTU"], ["--good", "--warning", "--critical"], [1, 4]),
+      pH: [["อยู่ในช่วง 6.5–8.5", "--good", (v) => v >= 6.5 && v <= 8.5], ["นอกช่วง", "--critical", () => true]],
+      chloride_mgL: band(["ผ่านเกณฑ์ (≤ 250)", "เกินเกณฑ์ (> 250)"], ["--good", "--critical"], [250])
+    }
+  };
+  const colorOf = (c) => c && c.startsWith("--") ? css(c) : c;
+
   /* ---------------- data loading ---------------- */
   const parseOnce = (url) => new Promise((res, rej) => {
     Papa.parse(url, { download: true, header: true, skipEmptyLines: true, complete: (r) => res(r.data), error: (e) => rej(e) });
@@ -157,6 +236,10 @@
         for (const k in raw) r[k.trim()] = typeof raw[k] === "string" ? raw[k].trim() : raw[k];
         const d = parseDate(r[df], order);
         r._date = d; r._day = d ? dayKey(d) : "";
+        const si = stationInfo(key, r);
+        // ignore missing / placeholder coordinates (e.g. 0,0) so maps stay on Thailand
+        const geoOK = si.lat != null && si.lng != null && si.lat > 4 && si.lat < 22 && si.lng > 96 && si.lng < 107;
+        r._name = si.name; r._prov = si.prov; r._reg = si.reg; r._lat = geoOK ? si.lat : null; r._lng = geoOK ? si.lng : null;
         return r;
       }).filter((r) => r._date);
       const bad = rows.length - all.length;
@@ -167,7 +250,6 @@
       const from = new Date(last); from.setDate(from.getDate() - (DASH_DAYS - 1)); from.setHours(0, 0, 0, 0);
       state.data[key] = all.filter((r) => r._date >= from);
     }));
-    $("#ov-days").textContent = `ย้อนหลัง ${DASH_DAYS} วัน`;
     const live = Object.values(state.live).filter(Boolean).length, total = Object.keys(D).length;
     const el = $("#data-mode");
     el.textContent = live === total ? "เชื่อมต่อ Google Sheet แล้ว" : live ? `ข้อมูลจริง ${live}/${total} ชุด · ที่เหลือเป็นตัวอย่าง` : "ข้อมูลตัวอย่าง (ยังไม่เชื่อมต่อ)";
@@ -340,77 +422,115 @@
   /* =========================================================
    * OVERVIEW
    * ========================================================= */
-  function renderOverview() {
-    const tmd = state.data.tmd, pcd = state.data.pcd, mwa = state.data.mwa;
-    const tDay = latestDay(tmd, "Temperature"), pDay = latestDay(pcd, "avg_do_value"), mDay = latestDay(mwa, "free_chlorine_mgL");
-    const tLast = tmd.filter((r) => r._day === tDay), pLast = pcd.filter((r) => r._day === pDay), mLast = mwa.filter((r) => r._day === mDay);
-    const avgT = mean(tLast.map((r) => num(r.Temperature)));
-    const good = pLast.filter((r) => r.avg_do_level === "ดี" || r.avg_do_level === "พอใช้").length;
-    const doN = pLast.filter((r) => r.avg_do_level && r.avg_do_level !== "No Data").length;
-    const cl = mean(mLast.map((r) => num(r.free_chlorine_mgL)));
-    const air = state.data.air, aDay = latestDay(air, "PM25"), aLast = air.filter((r) => r._day === aDay);
-    const pm = mean(aLast.map((r) => num(r.PM25)));
-    const pmOver = aLast.filter((r) => num(r.PM25) > 37.5).length;
-
-    $("#ov-kpis").innerHTML = [
-      { c: css("--s1"), l: "อุณหภูมิเฉลี่ย 07:00 น.", v: hero(avgT, 1, "°C"), n: `${tLast.length} สถานี · ${thDate(tLast[0]?._date)}` },
-      { c: css("--s5"), l: "PM2.5 เฉลี่ย", v: hero(pm, 1, "µg/m³"), n: `${aLast.length} สถานี · เกินมาตรฐาน 37.5 จำนวน ${pmOver} สถานี` },
-      { c: css("--s3"), l: "แหล่งน้ำ DO ผ่านเกณฑ์", v: `${good}<span class="dec"> / ${doN}</span><span class="unit">สถานี</span>`, n: "ระดับ ดี หรือ พอใช้ · กรมควบคุมมลพิษ" },
-      { c: css("--s2"), l: "คลอรีนอิสระ น้ำประปา", v: hero(cl, 2, "mg/L"), n: `เฉลี่ย ${mLast.length} สถานี · การประปานครหลวง` }
-    ].map((k) => `<div class="kpi"><div class="label">${k.l}<span class="dot" style="background:${k.c}"></span></div><div class="value">${k.v}</div><div class="note">${esc(k.n)}</div></div>`).join("");
-
-    const mx = dailyMean(tmd, "MaxTemperature"), mn = dailyMean(tmd, "MinTemperature");
-    const days = uniq([...mx.map((d) => d.day), ...mn.map((d) => d.day)]).sort();
-    const pick = (arr) => { const m = new Map(arr.map((d) => [d.day, d.v])); return days.map((k) => m.get(k) ?? null); };
-    const S = [{ label: "อุณหภูมิสูงสุดเฉลี่ย", color: css("--s2"), data: pick(mx) }, { label: "อุณหภูมิต่ำสุดเฉลี่ย", color: css("--s1"), data: pick(mn) }];
-    $("#ov-legend").innerHTML = legendHTML(S);
-    const sMax = getStd("tmd", "MaxTemperature"), sMin = getStd("tmd", "MinTemperature");
-    const ovStd = sMax && sMin ? { ref: "tmd_terms", period: "", verify: true, lines: [sMax.lines[0], sMin.lines[1]],
-      note: "เส้นบนใช้เทียบกับอุณหภูมิสูงสุดเฉลี่ย เส้นล่างใช้เทียบกับอุณหภูมิต่ำสุดเฉลี่ย (เป็นเกณฑ์จำแนก ไม่ใช่ค่ามาตรฐานตามกฎหมาย)" } : null;
-    lineChart("ov-chart", days, S, { unit: "°C", dec: 1, std: ovStd });
-    stdNote("ov-std", ovStd);
-
-    // source cards
-    const icons = {
-      tmd: '<path d="M6.5 19a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.6 1.5A3.75 3.75 0 0 1 17.25 19z"/>',
-      pcd: '<path d="M2 15c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5V17c-2 0-2 1.5-4 1.5S16 17 14 17s-2 1.5-4 1.5S8 17 6 17s-2 1.5-4 1.5zm0-5c2 0 2-1.5 4-1.5S8 10 10 10s2-1.5 4-1.5S16 10 18 10s2-1.5 4-1.5V12c-2 0-2 1.5-4 1.5S16 12 14 12s-2 1.5-4 1.5S8 12 6 12s-2 1.5-4 1.5z"/>',
-      mwa: '<path d="M12 2c3.5 4.2 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 2.5-6.8 6-11z"/>',
-      air: '<path d="M3 7h10.5a2.5 2.5 0 1 0-2.4-3.2l1.9.6A.5.5 0 1 1 13.5 5H3zm0 4h15.5a2.5 2.5 0 1 1-2.4 3.2l1.9-.6a.5.5 0 1 0 .5-.6H3zm0 4h8a2.5 2.5 0 1 1-2.4 3.2l1.9-.6a.5.5 0 1 0 .5-.6H3z"/>'
-    };
-    const sparkField = { tmd: ["Temperature", "อุณหภูมิเฉลี่ย"], air: ["PM25", "PM2.5 เฉลี่ย"], pcd: ["avg_do_value", "DO เฉลี่ย"], mwa: ["free_chlorine_mgL", "คลอรีนอิสระเฉลี่ย"] };
-    const tabOf = { tmd: "weather", air: "air", pcd: "river", mwa: "tap" };
-    $("#ov-sources").innerHTML = Object.values(D).map((ds) => {
-      const rows = state.data[ds.key];
-      const st = uniq(rows.map((r) => r[ds.stationField])).length;
-      return `<div class="card src-card">
-        <div class="src-top"><div class="src-icon"><svg viewBox="0 0 24 24">${icons[ds.key]}</svg></div>
-          <div><div class="card-title">${esc(ds.title)}</div><div class="card-sub">${esc(ds.agency)}</div></div></div>
-        <div class="card-sub">${esc(sparkField[ds.key][1])} รายวัน</div>
-        <div class="spark"><canvas id="spark-${ds.key}"></canvas></div>
-        <div class="src-meta"><div>สถานี<b>${st}</b></div><div>ล่าสุด<b>${dayLabel(latestDay(rows))}</b></div><div>จำนวนแถว<b>${state.full[ds.key].length.toLocaleString()}</b></div></div>
-        <div class="src-actions"><a class="btn btn-ghost" href="#dashboard/${tabOf[ds.key]}">ดูแดชบอร์ด</a><a class="btn btn-ghost" href="#dictionary/${ds.key}">คำอธิบายข้อมูล</a></div>
-      </div>`;
-    }).join("");
-    Object.values(D).forEach((ds) => {
-      const s = dailyMean(state.data[ds.key], sparkField[ds.key][0]);
-      lineChart("spark-" + ds.key, s.map((d) => d.day), [{ label: sparkField[ds.key][1], color: css(SRC_COLOR[ds.key]), data: s.map((d) => d.v) }], { spark: true });
-    });
-
-    // combined map
-    const pts = [];
-    tLast.forEach((r) => pts.push({ lat: num(r.Latitude), lng: num(r.Longitude), color: css("--s1"), r: 6,
-      popup: popTable(r.StationNameThai, "สถานีตรวจอากาศ · " + r.Province, [["อุณหภูมิ", fmt(num(r.Temperature), 1) + " °C"], ["ความชื้น", fmt(num(r.RelativeHumidity), 0) + " %"], ["ฝน", fmt(num(r.Rainfall), 1) + " มม."]]) }));
-    pLast.forEach((r) => pts.push({ lat: num(r.lat), lng: num(r.lng), color: css("--s3"), r: 6,
-      popup: popTable(r.station_name, "คุณภาพน้ำ · " + r.water_source_name, [["DO", fmt(num(r.avg_do_value), 2) + " mg/L"], ["ระดับ", badge(r.avg_do_level)]]) }));
-    mLast.forEach((r) => pts.push({ lat: num(r.latitude), lng: num(r.longitude), color: css("--s2"), r: 6,
-      popup: popTable(r.stationName, "น้ำประปา · " + r.stationCode, [["คลอรีนอิสระ", fmt(num(r.free_chlorine_mgL), 2) + " mg/L"], ["ความขุ่น", fmt(num(r.turbidity_NTU), 3) + " NTU"]]) }));
-    aLast.forEach((r) => pts.push({ lat: num(r.lat), lng: num(r.long), color: css("--s5"), square: true,
-      popup: popTable(r.nameTH, "คุณภาพอากาศ · " + airProv(r), [["AQI", aqiBadge(num(r.AQI))], ["PM2.5", fmt(num(r.PM25), 1) + " µg/m³"]]) }));
-    $("#ov-map-legend").innerHTML = [["สถานีตรวจอากาศ (TMD)", "--s1"], ["คุณภาพอากาศ (Air4Thai) ■", "--s5", 1], ["คุณภาพน้ำแหล่งน้ำ (PCD)", "--s3"], ["น้ำประปา (MWA)", "--s2"]]
-      .map(([l, c, sq]) => `<span><i class="dot" style="background:var(${c})${sq ? ";border-radius:2px" : ""}"></i>${l.replace(" ■", "")}</span>`).join("");
-    plot("ov-map", pts);
+  const ov = { ds: "tmd", v: { tmd: "MaxTemperature", air: "PM25", pcd: "do", mwa: "free_chlorine_mgL" }, area: "", range: "30" };
+  const TAB_OF = { tmd: "weather", air: "air", pcd: "river", mwa: "tap" };
+  function latestDayV(rows, v, share = 0.5) {
+    const cnt = new Map();
+    rows.forEach((r) => { if (val(r, v) != null) cnt.set(r._day, (cnt.get(r._day) || 0) + 1); });
+    if (!cnt.size) return daysOf(rows).pop();
+    const max = Math.max(...cnt.values());
+    return [...cnt.entries()].filter(([, n]) => n >= max * share).map(([d]) => d).sort().pop();
   }
+  function dailyMeanV(rows, v) {
+    const m = new Map();
+    rows.forEach((r) => { const x = val(r, v); if (x == null) return; const a = m.get(r._day) || []; a.push(x); m.set(r._day, a); });
+    return [...m.keys()].sort().map((k) => ({ day: k, v: mean(m.get(k)) }));
+  }
+  function initOverview() {
+    const qds = new URLSearchParams(location.search).get("ds");   // e.g. ?ds=air opens that dataset first
+    if (D[qds]) ov.ds = qds;
+    $$(".scene").forEach((b) => b.onclick = () => { ov.ds = b.dataset.ds; ov.area = ""; renderOverview(); });
+    $("#ov-area").onchange = (e) => { ov.area = e.target.value; renderOverview(); };
+    $("#ov-range").onchange = (e) => { ov.range = e.target.value; renderOverview(); };
+    Object.keys(D).forEach((k) => {
+      const el = $(`[data-sub="${k}"]`);
+      if (el) el.textContent = `${D[k].agency.replace(/\s*\(.*\)\s*/, "")} · ${uniq(state.full[k].map((r) => r._name)).length} สถานี`;
+    });
+  }
+  function renderOverview() {
+    const ds = ov.ds, info = D[ds], vars = VARS[ds];
+    const v = vars.find((x) => x.k === ov.v[ds]) || vars[0];
+    const color = ID_COLOR[ds];
+    $$(".scene").forEach((b) => { const on = b.dataset.ds === ds; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+    const P = $("#ov-panel");
+    P.className = "ds-section ds-" + ds;
 
+    // rows in time range + area
+    const full = state.full[ds];
+    const lastAll = full.reduce((m, r) => r._date > m ? r._date : m, new Date(0));
+    let rows = full;
+    if (ov.range !== "all") { const from = new Date(lastAll); from.setDate(from.getDate() - (+ov.range - 1)); from.setHours(0, 0, 0, 0); rows = full.filter((r) => r._date >= from); }
+    const regs = REGIONS.filter((g) => full.some((r) => r._reg === g)), provs = uniq(full.map((r) => r._prov)).sort((a, b) => a.localeCompare(b, "th"));
+    $("#ov-area-wrap").style.display = ds === "mwa" ? "none" : "";
+    $("#ov-area").innerHTML = `<option value="">ทุกพื้นที่</option><optgroup label="ภาค">${regs.map((g) => `<option value="r:${esc(g)}">${esc(g)}</option>`).join("")}</optgroup>
+      <optgroup label="จังหวัด">${provs.map((p) => `<option value="p:${esc(p)}">${esc(p)}</option>`).join("")}</optgroup>`;
+    $("#ov-area").value = ov.area;
+    if (ov.area) { const [t, n] = [ov.area.slice(0, 1), ov.area.slice(2)]; rows = rows.filter((r) => (t === "r" ? r._reg : r._prov) === n); }
+
+    // header
+    const nSt = uniq(full.map((r) => r._name)).length;
+    $("#ov-title").textContent = info.title;
+    $("#ov-sheet").textContent = info.file;
+    $("#ov-meta").innerHTML = [info.agency, `${nSt} สถานี`, `ข้อมูลล่าสุด ${thDate(lastAll)}`, info.frequency].map((m) => `<span>${esc(m)}</span>`).join("");
+    $("#ov-actions").innerHTML = `<a class="btn btn-ghost" href="#dictionary/${ds}">คำอธิบายข้อมูล</a>
+      <button class="btn btn-ghost" data-open-download="${ds}">ดาวน์โหลด</button>
+      <a class="btn btn-dark" href="#dashboard/${TAB_OF[ds]}">ดูแดชบอร์ดเต็ม →</a>`;
+    $("#ov-vars").innerHTML = vars.map((x) => `<button class="var-pill ${x.k === v.k ? "on" : ""}" data-v="${x.k}">${esc(x.l)}${x.u ? ` <span class="u">(${esc(x.u)})</span>` : ""}</button>`).join("");
+    $$("#ov-vars .var-pill").forEach((b) => b.onclick = () => { ov.v[ds] = b.dataset.v; renderOverview(); });
+
+    // latest day, one value per station
+    const day = latestDayV(rows, v);
+    const byStation = new Map();
+    rows.filter((r) => r._day === day).forEach((r) => { if (val(r, v) != null || !byStation.has(r._name)) byStation.set(r._name, r); });
+    const last = [...byStation.values()];
+    const withV = last.filter((r) => val(r, v) != null);
+    const u = v.u ? `<span class="unit">${esc(v.u)}</span>` : "";
+    const pick = (dir) => withV.reduce((b, r) => b == null || dir * val(r, v) > dir * val(b, v) ? r : b, null);
+    const hi = pick(1), lo = pick(-1), avg = mean(withV.map((r) => val(r, v)));
+    const lv = LEVELS[ds][v.k];
+    const classOf = (x) => x == null ? null : lv ? lv.find((l) => l[2](x)) : null;
+    const pass = lv ? withV.filter((r) => classOf(val(r, v)) === lv[0]).length : null;
+    $("#ov-stat-title").textContent = `${v.l} · ${day ? thDate(keyDate(day)) : "–"}`;
+    $("#ov-stats").innerHTML = !withV.length ? `<div class="muted small">ไม่มีข้อมูล${esc(v.l)}ในพื้นที่และช่วงเวลาที่เลือก</div>` :
+      `<div class="stat"><div class="v">${fmt(avg, v.d)}${u}</div><div class="l">ค่าเฉลี่ย ${withV.length} สถานี</div><div class="n">${lv ? `อยู่ในระดับ “${esc(lv[0][0].replace(/\s*\(.*/, ""))}” ${pass} สถานี` : "ไม่มีเกณฑ์จำแนก"}</div></div>
+       <div class="stat"><div class="v">${fmt(val(hi, v), v.d)}${u}</div><div class="l">ค่าสูงสุด</div><div class="n">${esc(hi._name)} · ${esc(hi._prov)}</div></div>
+       <div class="stat"><div class="v">${fmt(val(lo, v), v.d)}${u}</div><div class="l">ค่าต่ำสุด</div><div class="n">${esc(lo._name)} · ${esc(lo._prov)}</div></div>`;
+
+    // status distribution
+    const groups = (lv || [["มีข้อมูล", color, () => true]]).map((l) => ({ l: l[0], c: colorOf(l[1]), n: withV.filter((r) => (lv ? classOf(val(r, v)) : true) === (lv ? l : true)).length }));
+    const noData = last.length - withV.length;
+    if (noData) groups.push({ l: "ไม่มีข้อมูล", c: css("--nodata"), n: noData });
+    $("#ov-stack").innerHTML = groups.filter((g) => g.n).map((g) => `<div style="flex:${g.n};background:${g.c}" title="${esc(g.l)}: ${g.n}"></div>`).join("");
+    $("#ov-lvl").innerHTML = (lv ? "" : `<div class="row muted">ตัวแปรนี้ไม่มีเกณฑ์จำแนก</div>`) +
+      groups.map((g) => `<div class="row"><span class="sw" style="background:${g.c}"></span>${esc(g.l)}<b>${g.n}</b></div>`).join("");
+
+    // map (latest values)
+    const vals = withV.map((r) => val(r, v)), vlo = Math.min(...vals), vhi = Math.max(...vals);
+    $("#ov-map-title").textContent = `แผนที่${v.l} ค่าล่าสุดรายสถานี · คลิกจุดเพื่อดูค่า`;
+    plot("ov-map", last.map((r) => {
+      const x = val(r, v), cl = classOf(x);
+      return { lat: r._lat, lng: r._lng, r: 7, color: x == null ? css("--nodata") : cl ? colorOf(cl[1]) : rampColor(x, vlo, vhi),
+        popup: popTable(r._name, `${r._prov} · ${thDate(r._date)}`, [[v.l, x == null ? "ไม่มีข้อมูล" : `${fmt(x, v.d)} ${v.u}`]].concat(cl ? [["ระดับ", esc(cl[0])]] : [])) };
+    }));
+    $("#ov-map-legend").innerHTML = lv
+      ? groups.map((g) => `<span><i style="background:${g.c}"></i>${esc(g.l)}</span>`).join("")
+      : vals.length ? `<span>${fmt(vlo, v.d)}</span><span class="ramp" style="background:linear-gradient(90deg,${RAMP.join(",")})"></span><span>${fmt(vhi, v.d)} ${esc(v.u)}</span>` : "";
+
+    // timeline
+    const s = dailyMeanV(rows, v);
+    const std = v.std ? getStd(ds, v.std) : null;
+    $("#ov-chart-title").textContent = `${v.l} เฉลี่ยรายวันของทุกสถานี${ov.area ? " ใน" + ov.area.slice(2) : ""} · ${ov.range === "all" ? "ทั้งหมด" : ov.range + " วันล่าสุด"}`;
+    lineChart("ov-chart", s.map((d) => d.day), [{ label: v.l, color, data: s.map((d) => d.v) }], { unit: v.u, dec: v.d, bar: !!v.bar, std });
+    stdNote("ov-std", std);
+
+    // ranking
+    const dir = v.worst === "lo" ? -1 : 1;
+    const top = [...withV].sort((a, b) => dir * (val(b, v) - val(a, v))).slice(0, 5);
+    const maxAbs = Math.max(...withV.map((r) => Math.abs(val(r, v))), 1e-9);
+    $("#ov-rank-title").textContent = `5 สถานีที่ค่า${dir > 0 ? "สูง" : "ต่ำ"}ที่สุด`;
+    $("#ov-rank").innerHTML = top.map((r) => `<div class="r"><span>${esc(r._name)}<small> · ${esc(r._prov)}</small></span><b>${fmt(val(r, v), v.d)} ${esc(v.u)}</b>
+      <div class="bar"><i style="width:${Math.max(3, Math.abs(val(r, v)) / maxAbs * 100)}%"></i></div></div>`).join("") || `<div class="muted small">ไม่มีข้อมูล</div>`;
+  }
   /* =========================================================
    * WEATHER
    * ========================================================= */
@@ -744,10 +864,11 @@
   }
 
   /* ---------- modal ---------- */
-  let modalSets = [];
-  function openModal(keys) {
+  let modalSets = [], modalCustom = null;
+  function openModal(keys, custom = null) {
     modalSets = keys.length ? keys : ["tmd"];
-    $("#m-datasets").textContent = modalSets.map((k) => D[k].title).join(", ");
+    modalCustom = custom;
+    $("#m-datasets").textContent = custom ? `${D[modalSets[0]].title} · ตารางที่กำหนดเอง (${custom.rows.length.toLocaleString()} แถว)` : modalSets.map((k) => D[k].title).join(", ");
     $("#dl-form").hidden = false; $("#dl-done").hidden = true;
     $("#modal").classList.add("open"); $("#modal").setAttribute("aria-hidden", "false");
     setTimeout(() => $("#f-email").focus(), 50);
@@ -803,10 +924,12 @@
   function submitRequest() {
     const f = F();
     const onDlPage = $("#view-download").classList.contains("active");
-    const from = onDlPage ? $("#dl-from").value : "", to = onDlPage ? $("#dl-to").value : "";
+    const C = modalCustom;
+    const from = C ? C.from : onDlPage ? $("#dl-from").value : "", to = C ? C.to : onDlPage ? $("#dl-to").value : "";
     const record = {
       timestamp: new Date().toISOString(), email: f.email, organization: f.org, organization_type: f.orgtype,
-      purpose: f.purpose, purpose_detail: f.detail, datasets: modalSets.map((k) => D[k].file).join(", "),
+      purpose: f.purpose, purpose_detail: f.detail,
+      datasets: C ? `${D[modalSets[0]].file} [ตารางกำหนดเอง: ${C.desc}]` : modalSets.map((k) => D[k].file).join(", "),
       date_from: from, date_to: to, accepted_dictionary: f.c1, accepted_source: f.c2
     };
     // log
@@ -815,6 +938,14 @@
       fetch(CONFIG.logEndpoint, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(record) }).catch(() => {});
     }
     // files
+    if (C) {
+      $("#dl-files").innerHTML = `<div class="file"><div><div class="n">${esc(C.filename)}</div><div class="s">${C.rows.length.toLocaleString()} แถว · ${esc(D[modalSets[0]].agency)}</div></div>
+        <button class="btn btn-dark sm" data-get-custom>ดาวน์โหลด</button></div>`;
+      $("[data-get-custom]").onclick = (e) => {
+        const csv = "﻿" + Papa.unparse({ fields: C.fields, data: C.rows });
+        saveBlob(csv, C.filename); e.target.textContent = "ดาวน์โหลดอีกครั้ง";
+      };
+    } else
     $("#dl-files").innerHTML = modalSets.map((k) => {
       const n = rangeRows(k, from, to).length;
       return `<div class="file"><div><div class="n">${esc(D[k].file)}.csv</div><div class="s">${n.toLocaleString()} แถว · ${esc(D[k].agency)}</div></div>
@@ -822,7 +953,8 @@
     }).join("");
     $$("#dl-files [data-get]").forEach((b) => b.onclick = () => { downloadCSV(b.dataset.get, from, to); b.textContent = "ดาวน์โหลดอีกครั้ง"; });
     const today = thDate(new Date());
-    $("#cite-text").textContent = modalSets.map((k) => `${D[k].agency}. ${D[k].title} (${D[k].api}) [ชุดข้อมูล]. สืบค้นเมื่อ ${today}, จาก ${D[k].url}`).join("\n");
+    $("#cite-text").textContent = modalSets.map((k) => `${D[k].agency}. ${D[k].title} (${D[k].api}) [ชุดข้อมูล]. สืบค้นเมื่อ ${today}, จาก ${D[k].url}`).join("\n")
+      + (C ? `\nประมวลผลผ่าน EnviData: ${C.desc}` : "");
     $("#copy-cite").textContent = "คัดลอก";
     $("#dl-form").hidden = true; $("#dl-done").hidden = false;
   }
@@ -833,13 +965,19 @@
     // write the date column in one unambiguous format: dd/mm/yyyy (+ HH:mm for weather)
     const df = D[key].dateField, withTime = key === "tmd";
     const csv = "﻿" + Papa.unparse({ fields: cols, data: rows.map((r) => cols.map((c) => c === df ? outDate(r._date, withTime) : r[c])) });
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    saveBlob(csv, `${D[key].file}${from ? "_" + from : ""}${to ? "_" + to : ""}.csv`);
+  }
+  function saveBlob(text, filename) {
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${D[key].file}${from ? "_" + from : ""}${to ? "_" + to : ""}.csv`;
+    a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+
+  /* shared with builder.js */
+  window.ENVI = { state, D, VARS, REGIONS, val, num, esc, fmt, uniq, thDate, keyDate, dayKey, pad, outDate, openModal: (k, c) => openModal(k, c) };
 
   /* =========================================================
    * ROUTER
@@ -850,6 +988,7 @@
     air: ["แดชบอร์ด / กรมควบคุมมลพิษ (Air4Thai)", "คุณภาพอากาศ"],
     river: ["แดชบอร์ด / กรมควบคุมมลพิษ", "คุณภาพน้ำแหล่งน้ำผิวดิน"],
     tap: ["แดชบอร์ด / การประปานครหลวง", "คุณภาพน้ำประปา"],
+    builder: ["เครื่องมือ", "สร้างตารางข้อมูล"],
     dictionary: ["ข้อมูล", "คำอธิบายข้อมูล (Data dictionary)"],
     download: ["ข้อมูล", "ดาวน์โหลดข้อมูล"]
   };
@@ -857,7 +996,7 @@
 
   function route() {
     const [view, sub] = (location.hash.slice(1) || "dashboard/overview").split("/");
-    const v = ["dashboard", "dictionary", "download"].includes(view) ? view : "dashboard";
+    const v = ["dashboard", "builder", "dictionary", "download"].includes(view) ? view : "dashboard";
     $$(".view").forEach((el) => el.classList.toggle("active", el.id === "view-" + v));
     $$(".nav-item").forEach((a) => a.classList.toggle("active", a.dataset.route === v));
     let t = v;
@@ -867,6 +1006,8 @@
       $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
       $$(".panel").forEach((p) => p.classList.toggle("active", p.dataset.panel === t));
       RENDER[t]();
+    } else if (v === "builder") {
+      if (window.BUILDER) window.BUILDER.render(sub);
     } else if (v === "dictionary") {
       if (D[sub] || sub === "standards") dictKey = sub;
       renderDictionary();
@@ -881,7 +1022,8 @@
   async function boot() {
     Chart.defaults.font.family = css("--font");
     await loadAll();
-    initWeather(); initAir(); initRiver(); initTap(); initDownload(); initModal();
+    initOverview(); initWeather(); initAir(); initRiver(); initTap(); initDownload(); initModal();
+    if (window.BUILDER) window.BUILDER.init();
     $$(".tab").forEach((b) => b.onclick = () => { location.hash = "dashboard/" + b.dataset.tab; });
     window.addEventListener("hashchange", route);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
