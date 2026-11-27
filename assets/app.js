@@ -325,7 +325,24 @@
     };
   }
 
-  function lineChart(id, days, series, { unit = "", dec = 1, bar = false, spark = false, std = null } = {}) {
+  // vertical marker for the selected day (options.plugins.dayMark = { i, label })
+  const dayMarkPlugin = {
+    id: "dayMark",
+    afterDatasetsDraw(chart, _a, o) {
+      if (!o || o.i == null || o.i < 0) return;
+      const { ctx, chartArea: { top, bottom } } = chart, x = chart.scales.x.getPixelForValue(o.i);
+      ctx.save(); ctx.strokeStyle = css("--ink"); ctx.globalAlpha = .55; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.font = `600 11px ${css("--font")}`; const w = ctx.measureText(o.label).width;
+      const tx = Math.min(Math.max(x - w / 2 - 6, chart.chartArea.left), chart.chartArea.right - w - 12);
+      const ty = bottom - 22;
+      ctx.fillStyle = css("--ink"); ctx.beginPath(); ctx.roundRect(tx, ty, w + 12, 18, 9); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(o.label, tx + 6, ty + 9.5);
+      ctx.restore();
+    }
+  };
+
+  function lineChart(id, days, series, { unit = "", dec = 1, bar = false, spark = false, std = null, mark = null } = {}) {
     if (state.charts[id]) state.charts[id].destroy();
     const canvas = document.getElementById(id);
     if (!canvas) return;
@@ -357,6 +374,7 @@
         plugins: {
           legend: { display: false },
           thresholds: { lines: spark ? [] : lines },
+          dayMark: mark || {},
           tooltip: spark ? { enabled: false } : {
             backgroundColor: css("--dark"), titleColor: css("--accent-light"), bodyColor: "#fff", padding: 10, cornerRadius: 8,
             titleFont: { family: css("--font"), weight: "500" }, bodyFont: { family: css("--font"), size: 13 },
@@ -373,7 +391,7 @@
           }
         }
       },
-      plugins: spark ? [] : [crosshair, thresholdPlugin]
+      plugins: spark ? [] : [crosshair, thresholdPlugin, dayMarkPlugin]
     });
   }
 
@@ -422,7 +440,9 @@
   /* =========================================================
    * OVERVIEW
    * ========================================================= */
-  const ov = { ds: "tmd", v: { tmd: "MaxTemperature", air: "PM25", pcd: "do", mwa: "free_chlorine_mgL" }, area: "", range: "30" };
+  const ov = { ds: "tmd", v: { tmd: "MaxTemperature", air: "PM25", pcd: "do", mwa: "free_chlorine_mgL" }, area: "", day: null, days: [] };
+  const shortDate = (d) => d ? d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" }) : "–";
+  const spanOf = (rows) => rows.reduce((a, r) => { if (r._date < a[0]) a[0] = r._date; if (r._date > a[1]) a[1] = r._date; return a; }, [new Date(8.64e15), new Date(-8.64e15)]);
   const TAB_OF = { tmd: "weather", air: "air", pcd: "river", mwa: "tap" };
   function latestDayV(rows, v, share = 0.5) {
     const cnt = new Map();
@@ -439,14 +459,23 @@
   function initOverview() {
     const qds = new URLSearchParams(location.search).get("ds");   // e.g. ?ds=air opens that dataset first
     if (D[qds]) ov.ds = qds;
-    $$(".scene").forEach((b) => b.onclick = () => { ov.ds = b.dataset.ds; ov.area = ""; renderOverview(); });
+    $$(".scene").forEach((b) => b.onclick = () => { if (ov.ds !== b.dataset.ds) ov.day = null; ov.ds = b.dataset.ds; ov.area = ""; renderOverview(); });
     $("#ov-area").onchange = (e) => { ov.area = e.target.value; renderOverview(); };
-    $("#ov-range").onchange = (e) => { ov.range = e.target.value; renderOverview(); };
+    // slider: update the label instantly, redraw on the next frame
+    let raf = 0;
+    const go = (i) => { const d = ov.days[Math.max(0, Math.min(ov.days.length - 1, i))]; if (d && d !== ov.day) { ov.day = d; cancelAnimationFrame(raf); raf = requestAnimationFrame(renderOverview); } };
+    $("#ov-day").oninput = (e) => { const i = +e.target.value; $("#ov-day-label").textContent = thDate(keyDate(ov.days[i])); e.target.style.setProperty("--p", sliderPct(i)); go(i); };
+    $("#ov-prev").onclick = () => go(ov.days.indexOf(ov.day) - 1);
+    $("#ov-next").onclick = () => go(ov.days.indexOf(ov.day) + 1);
+    $("#ov-latest").onclick = () => { ov.day = null; renderOverview(); };
     Object.keys(D).forEach((k) => {
-      const el = $(`[data-sub="${k}"]`);
-      if (el) el.textContent = `${D[k].agency.replace(/\s*\(.*\)\s*/, "")} · ${uniq(state.full[k].map((r) => r._name)).length} สถานี`;
+      const el = $(`[data-sub="${k}"]`), full = state.full[k];
+      if (el) el.textContent = `${D[k].agency.replace(/\s*\(.*\)\s*/, "")} · ${uniq(full.map((r) => r._name)).length} สถานี`;
+      const rg = $(`[data-range="${k}"]`);
+      if (rg) { if (full.length) { const [a, b] = spanOf(full); rg.textContent = `มีข้อมูล ${shortDate(a)} – ${shortDate(b)}`; } else rg.textContent = "ยังไม่มีข้อมูล"; }
     });
   }
+  const sliderPct = (i) => ov.days.length > 1 ? (i / (ov.days.length - 1) * 100) + "%" : "100%";
   function renderOverview() {
     const ds = ov.ds, info = D[ds], vars = VARS[ds];
     const v = vars.find((x) => x.k === ov.v[ds]) || vars[0];
@@ -455,11 +484,10 @@
     const P = $("#ov-panel");
     P.className = "ds-section ds-" + ds;
 
-    // rows in time range + area
+    // rows in the selected area (all dates)
     const full = state.full[ds];
-    const lastAll = full.reduce((m, r) => r._date > m ? r._date : m, new Date(0));
+    const [firstAll, lastAll] = full.length ? spanOf(full) : [null, null];
     let rows = full;
-    if (ov.range !== "all") { const from = new Date(lastAll); from.setDate(from.getDate() - (+ov.range - 1)); from.setHours(0, 0, 0, 0); rows = full.filter((r) => r._date >= from); }
     const regs = REGIONS.filter((g) => full.some((r) => r._reg === g)), provs = uniq(full.map((r) => r._prov)).sort((a, b) => a.localeCompare(b, "th"));
     $("#ov-area-wrap").style.display = ds === "mwa" ? "none" : "";
     $("#ov-area").innerHTML = `<option value="">ทุกพื้นที่</option><optgroup label="ภาค">${regs.map((g) => `<option value="r:${esc(g)}">${esc(g)}</option>`).join("")}</optgroup>
@@ -471,15 +499,41 @@
     const nSt = uniq(full.map((r) => r._name)).length;
     $("#ov-title").textContent = info.title;
     $("#ov-sheet").textContent = info.file;
-    $("#ov-meta").innerHTML = [info.agency, `${nSt} สถานี`, `ข้อมูลล่าสุด ${thDate(lastAll)}`, info.frequency].map((m) => `<span>${esc(m)}</span>`).join("");
+    $("#ov-meta").innerHTML = [info.agency, `${nSt} สถานี`, full.length ? `มีข้อมูล ${thDate(firstAll)} – ${thDate(lastAll)}` : "ยังไม่มีข้อมูล", info.frequency].map((m) => `<span>${esc(m)}</span>`).join("");
     $("#ov-actions").innerHTML = `<a class="btn btn-ghost" href="#dictionary/${ds}">คำอธิบายข้อมูล</a>
       <button class="btn btn-ghost" data-open-download="${ds}">ดาวน์โหลด</button>
       <a class="btn btn-dark" href="#dashboard/${TAB_OF[ds]}">ดูแดชบอร์ดเต็ม →</a>`;
     $("#ov-vars").innerHTML = vars.map((x) => `<button class="var-pill ${x.k === v.k ? "on" : ""}" data-v="${x.k}">${esc(x.l)}${x.u ? ` <span class="u">(${esc(x.u)})</span>` : ""}</button>`).join("");
     $$("#ov-vars .var-pill").forEach((b) => b.onclick = () => { ov.v[ds] = b.dataset.v; renderOverview(); });
 
-    // latest day, one value per station
-    const day = latestDayV(rows, v);
+    // days that have this variable (in this area) → slider; default = latest day with data
+    ov.days = uniq(rows.filter((r) => val(r, v) != null).map((r) => r._day)).sort();
+    if (ov.day && !ov.days.includes(ov.day)) ov.day = ov.days.filter((d) => d <= ov.day).pop() || ov.days[0] || null;
+    // stations reporting per day → flag a latest day that is clearly incomplete (< 70% of the usual count)
+    const stDay = new Map();
+    rows.forEach((r) => { if (val(r, v) != null) { const s = stDay.get(r._day) || new Set(); s.add(r._name); stDay.set(r._day, s); } });
+    const nOn = (d) => (stDay.get(d) || new Set()).size;
+    const maxOn = Math.max(0, ...[...stDay.values()].map((s) => s.size));
+    const latest = ov.days.at(-1) || null, fullDay = ov.days.filter((d) => nOn(d) >= maxOn * 0.7).pop() || latest;
+    const day = ov.day || latest;
+    const di = ov.days.indexOf(day), sl = $("#ov-day");
+    sl.max = Math.max(0, ov.days.length - 1); sl.value = Math.max(0, di); sl.disabled = ov.days.length < 2;
+    sl.style.setProperty("--p", sliderPct(Math.max(0, di)));
+    $("#ov-day-label").textContent = day ? thDate(keyDate(day)) : "–";
+    $("#ov-day-first").textContent = ov.days.length ? thDate(keyDate(ov.days[0])) : "";
+    $("#ov-day-last").textContent = ov.days.length ? thDate(keyDate(ov.days.at(-1))) : "";
+    $("#ov-prev").disabled = di <= 0; $("#ov-next").disabled = di < 0 || di >= ov.days.length - 1;
+    $("#ov-latest").disabled = day === latest;
+    const gaps = ov.days.length ? Math.round((keyDate(ov.days.at(-1)) - keyDate(ov.days[0])) / 864e5) + 1 - ov.days.length : 0;
+    $("#ov-cover").innerHTML = ov.days.length
+      ? `<span>ข้อมูล<b>${esc(v.l)}</b>${ov.area ? " ใน" + esc(ov.area.slice(2)) : ""} มีตั้งแต่ <b>${thDate(keyDate(ov.days[0]))}</b> ถึง <b>${thDate(keyDate(ov.days.at(-1)))}</b> · ${ov.days.length.toLocaleString()} วันที่มีข้อมูล</span>`
+        + (gaps > 0 ? `<span class="warn">มีวันที่ไม่มีข้อมูล ${gaps.toLocaleString()} วันในช่วงนี้ (แถบเลื่อนจะข้ามวันเหล่านั้น)</span>` : "")
+        + (day ? `<span>วันที่เลือกมีข้อมูล <b>${nOn(day)}</b> จาก ${uniq(rows.map((r) => r._name)).length} สถานี</span>` : "")
+        + (fullDay && day > fullDay ? `<span class="warn">ข้อมูลวันนี้อาจยังส่งมาไม่ครบ · วันล่าสุดที่มีข้อมูลเกือบครบคือ <a href="#" id="ov-fullday">${thDate(keyDate(fullDay))}</a></span>` : "")
+      : `<span class="warn">ไม่มีข้อมูล${esc(v.l)}ในพื้นที่ที่เลือก</span>`;
+    const fd = $("#ov-fullday"); if (fd) fd.onclick = (e) => { e.preventDefault(); ov.day = fullDay; renderOverview(); };
+
+    // selected day, one value per station
     const byStation = new Map();
     rows.filter((r) => r._day === day).forEach((r) => { if (val(r, v) != null || !byStation.has(r._name)) byStation.set(r._name, r); });
     const last = [...byStation.values()];
@@ -506,7 +560,7 @@
 
     // map (latest values)
     const vals = withV.map((r) => val(r, v)), vlo = Math.min(...vals), vhi = Math.max(...vals);
-    $("#ov-map-title").textContent = `แผนที่${v.l} ค่าล่าสุดรายสถานี · คลิกจุดเพื่อดูค่า`;
+    $("#ov-map-title").textContent = `แผนที่${v.l} รายสถานี วันที่ ${day ? thDate(keyDate(day)) : "–"} · คลิกจุดเพื่อดูค่า`;
     plot("ov-map", last.map((r) => {
       const x = val(r, v), cl = classOf(x);
       return { lat: r._lat, lng: r._lng, r: 7, color: x == null ? css("--nodata") : cl ? colorOf(cl[1]) : rampColor(x, vlo, vhi),
@@ -519,15 +573,16 @@
     // timeline
     const s = dailyMeanV(rows, v);
     const std = v.std ? getStd(ds, v.std) : null;
-    $("#ov-chart-title").textContent = `${v.l} เฉลี่ยรายวันของทุกสถานี${ov.area ? " ใน" + ov.area.slice(2) : ""} · ${ov.range === "all" ? "ทั้งหมด" : ov.range + " วันล่าสุด"}`;
-    lineChart("ov-chart", s.map((d) => d.day), [{ label: v.l, color, data: s.map((d) => d.v) }], { unit: v.u, dec: v.d, bar: !!v.bar, std });
+    $("#ov-chart-title").textContent = `${v.l} เฉลี่ยรายวันของทุกสถานี${ov.area ? " ใน" + ov.area.slice(2) : ""} · ทุกวันที่มีข้อมูล (เส้นประ = วันที่เลือก)`;
+    lineChart("ov-chart", s.map((d) => d.day), [{ label: v.l, color, data: s.map((d) => d.v) }],
+      { unit: v.u, dec: v.d, bar: !!v.bar, std, mark: { i: s.findIndex((d) => d.day === day), label: day ? shortDate(keyDate(day)) : "" } });
     stdNote("ov-std", std);
 
     // ranking
     const dir = v.worst === "lo" ? -1 : 1;
     const top = [...withV].sort((a, b) => dir * (val(b, v) - val(a, v))).slice(0, 5);
     const maxAbs = Math.max(...withV.map((r) => Math.abs(val(r, v))), 1e-9);
-    $("#ov-rank-title").textContent = `5 สถานีที่ค่า${dir > 0 ? "สูง" : "ต่ำ"}ที่สุด`;
+    $("#ov-rank-title").textContent = `5 สถานีที่ค่า${dir > 0 ? "สูง" : "ต่ำ"}ที่สุด · ${day ? shortDate(keyDate(day)) : "–"}`;
     $("#ov-rank").innerHTML = top.map((r) => `<div class="r"><span>${esc(r._name)}<small> · ${esc(r._prov)}</small></span><b>${fmt(val(r, v), v.d)} ${esc(v.u)}</b>
       <div class="bar"><i style="width:${Math.max(3, Math.abs(val(r, v)) / maxAbs * 100)}%"></i></div></div>`).join("") || `<div class="muted small">ไม่มีข้อมูล</div>`;
   }

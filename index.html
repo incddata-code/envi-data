@@ -104,7 +104,7 @@
               <path d="M0 110 Q60 92 120 106 T300 100 V128 H0Z" fill="#f4b67f"/>
               <path d="M0 118 Q80 104 160 116 T300 112 V128 H0Z" fill="#eb9a5a"/>
             </svg>
-            <div class="scene-cap"><div><div class="t">สภาพอากาศ</div><div class="s" data-sub="tmd">กรมอุตุนิยมวิทยา</div></div></div>
+            <div class="scene-cap"><div><div class="t">สภาพอากาศ</div><div class="s" data-sub="tmd">กรมอุตุนิยมวิทยา</div><div class="r" data-range="tmd"></div></div></div>
           </button>
           <button class="scene ds-air" data-ds="air" role="tab">
             <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -122,7 +122,7 @@
               </g>
               <rect x="0" y="110" width="300" height="18" fill="#a8949f"/>
             </svg>
-            <div class="scene-cap"><div><div class="t">คุณภาพอากาศ</div><div class="s" data-sub="air">กรมควบคุมมลพิษ</div></div></div>
+            <div class="scene-cap"><div><div class="t">คุณภาพอากาศ</div><div class="s" data-sub="air">กรมควบคุมมลพิษ</div><div class="r" data-range="air"></div></div></div>
           </button>
           <button class="scene ds-pcd" data-ds="pcd" role="tab">
             <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -132,7 +132,7 @@
               <g class="a-fish" fill="#ffffffaa"><path d="M60 104 q10 -7 20 0 q-10 7 -20 0z M80 104 l7 -5 v10z"/></g>
               <g class="a-wave2"><path d="M0 100 q20 -7 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V128 H0Z" fill="#2a78d6"/></g>
             </svg>
-            <div class="scene-cap"><div><div class="t">คุณภาพน้ำแหล่งน้ำ</div><div class="s" data-sub="pcd">กรมควบคุมมลพิษ</div></div></div>
+            <div class="scene-cap"><div><div class="t">คุณภาพน้ำแหล่งน้ำ</div><div class="s" data-sub="pcd">กรมควบคุมมลพิษ</div><div class="r" data-range="pcd"></div></div></div>
           </button>
           <button class="scene ds-mwa" data-ds="mwa" role="tab">
             <svg class="art" viewBox="0 0 300 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -149,7 +149,7 @@
               <ellipse class="a-ripple" cx="154" cy="110" rx="14" ry="2.5" fill="none" stroke="#1baf7a" stroke-width="1.5" style="animation-delay:.9s"/>
               <g class="a-bob"><circle cx="232" cy="72" r="16" fill="#ffffff"/><path d="M224 72 l6 6 l11 -12" fill="none" stroke="#1baf7a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
             </svg>
-            <div class="scene-cap"><div><div class="t">คุณภาพน้ำประปา</div><div class="s" data-sub="mwa">การประปานครหลวง</div></div></div>
+            <div class="scene-cap"><div><div class="t">คุณภาพน้ำประปา</div><div class="s" data-sub="mwa">การประปานครหลวง</div><div class="r" data-range="mwa"></div></div></div>
           </button>
         </div>
 
@@ -167,7 +167,18 @@
             <div class="var-pills" id="ov-vars"></div>
             <span class="spacer"></span>
             <label class="field-inline" id="ov-area-wrap">พื้นที่ <select id="ov-area"></select></label>
-            <label class="field-inline">ช่วงเวลา <select id="ov-range"><option value="30">30 วันล่าสุด</option><option value="90">90 วันล่าสุด</option><option value="all">ทั้งหมด</option></select></label>
+          </div>
+          <div class="ov-time">
+            <span class="lbl">วันที่แสดง</span>
+            <button class="tbtn" id="ov-prev" type="button" aria-label="วันก่อนหน้า">‹</button>
+            <div class="slider-wrap">
+              <input type="range" id="ov-day" min="0" max="0" step="1" value="0" aria-label="เลื่อนเพื่อเลือกวันที่">
+              <div class="ends"><span id="ov-day-first"></span><span id="ov-day-last"></span></div>
+            </div>
+            <button class="tbtn" id="ov-next" type="button" aria-label="วันถัดไป">›</button>
+            <b class="day-now" id="ov-day-label"></b>
+            <button class="btn btn-ghost" id="ov-latest" type="button">วันล่าสุด</button>
+            <div class="cover" id="ov-cover"></div>
           </div>
           <div class="ds-body">
             <div class="b-map">
