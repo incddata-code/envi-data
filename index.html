@@ -166,25 +166,32 @@
             <span class="spacer"></span>
             <label class="field-inline" id="ov-area-wrap">พื้นที่ <select id="ov-area"></select></label>
           </div>
-          <div class="ov-time">
-            <span class="lbl">วันที่แสดง</span>
-            <button class="tbtn play" id="ov-play" type="button" aria-label="หยุดเล่นอัตโนมัติ" aria-pressed="true"></button>
-            <button class="tbtn" id="ov-prev" type="button" aria-label="วันก่อนหน้า">‹</button>
-            <div class="slider-wrap">
-              <input type="range" id="ov-day" min="0" max="0" step="1" value="0" aria-label="เลื่อนเพื่อเลือกวันที่">
-              <div class="ends"><span id="ov-day-first"></span><span id="ov-day-last"></span></div>
-            </div>
-            <button class="tbtn" id="ov-next" type="button" aria-label="วันถัดไป">›</button>
-            <b class="day-now" id="ov-day-label"></b>
-            <button class="btn btn-ghost" id="ov-latest" type="button">วันล่าสุด</button>
-            <div class="cover" id="ov-cover"></div>
-          </div>
           <div class="ds-body">
             <div class="b-map">
-              <div class="col-title" id="ov-map-title"></div>
-              <div class="map big" id="ov-map"></div>
+              <div class="map-wrap">
+                <div class="map big" id="ov-map" aria-label="แผนที่ค่ารายสถานี"></div>
+                <div class="map-badge" aria-live="polite">
+                  <div class="mb-var" id="ov-mb-var"></div>
+                  <div class="mb-date" id="ov-mb-date"></div>
+                  <div class="mb-where" id="ov-mb-where"></div>
+                </div>
+              </div>
               <div class="map-legend" id="ov-map-legend"></div>
+              <div class="ov-time">
+                <span class="lbl">วันที่แสดง</span>
+                <button class="tbtn play" id="ov-play" type="button" aria-label="หยุดเล่นอัตโนมัติ" aria-pressed="true"></button>
+                <button class="tbtn" id="ov-prev" type="button" aria-label="วันก่อนหน้า">‹</button>
+                <div class="slider-wrap">
+                  <input type="range" id="ov-day" min="0" max="0" step="1" value="0" aria-label="เลื่อนเพื่อเลือกวันที่">
+                  <div class="ends"><span id="ov-day-first"></span><span id="ov-day-last"></span></div>
+                </div>
+                <button class="tbtn" id="ov-next" type="button" aria-label="วันถัดไป">›</button>
+                <b class="day-now" id="ov-day-label"></b>
+                <button class="btn btn-ghost" id="ov-latest" type="button">วันล่าสุด</button>
+                <div class="cover" id="ov-cover"></div>
+              </div>
             </div>
+
             <div class="b-side">
               <div class="col-title" id="ov-stat-title"></div>
               <div id="ov-stats"></div>

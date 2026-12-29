@@ -244,7 +244,7 @@
 
   // gaps:true → days without data stay empty (no line bridging them); a lone day with data gets a dot
   const loneDot = (c) => { const d = c.dataset.data, i = c.dataIndex; return d[i] != null && d[i - 1] == null && d[i + 1] == null ? 2.5 : 0; };
-  function lineChart(id, days, series, { unit = "", dec = 1, bar = false, spark = false, std = null, mark = null, gaps = false } = {}) {
+  function lineChart(id, days, series, { unit = "", dec = 1, bar = false, spark = false, std = null, mark = null, gaps = false, onPick = null } = {}) {
     if (state.charts[id]) state.charts[id].destroy();
     const canvas = document.getElementById(id);
     if (!canvas) return;
@@ -271,6 +271,9 @@
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 350 },
+        // onPick(i): clicking the chart selects that day (used by the overview timeline)
+        onClick: onPick ? (e, _els, c) => { const i = Math.round(c.scales.x.getValueForPixel(e.x)); if (i >= 0 && i < days.length) onPick(i); } : undefined,
+        onHover: onPick ? (_e, _els, c) => { c.canvas.style.cursor = "pointer"; } : undefined,
         interaction: { mode: "index", intersect: false },
         layout: { padding: spark ? 2 : { top: 6, right: 6 } },
         plugins: {
@@ -361,7 +364,7 @@
   function initOverview() {
     const qds = new URLSearchParams(location.search).get("ds");   // e.g. ?ds=air opens that dataset first
     if (D[qds]) ov.ds = qds;
-    $$(".scene").forEach((b) => b.onclick = () => { if (ov.ds !== b.dataset.ds) ov.day = null; ov.ds = b.dataset.ds; ov.area = ""; renderOverview(); });
+    $$(".scene").forEach((b) => b.onclick = () => { if (ov.ds !== b.dataset.ds) { ov.day = null; play.from = null; } ov.ds = b.dataset.ds; ov.area = ""; renderOverview(); });
     $("#ov-area").onchange = (e) => { ov.area = e.target.value; renderOverview(); };
     // slider: update the label instantly, redraw on the next frame · any manual use stops auto-play
     let raf = 0;
@@ -374,7 +377,7 @@
     $("#ov-prev").onclick = () => { setPlay(false); go(cur() - 1); };
     $("#ov-next").onclick = () => { setPlay(false); go(cur() + 1); };
     $("#ov-latest").onclick = () => { setPlay(false); ov.day = null; renderOverview(); };
-    $("#ov-play").onclick = () => setPlay(!play.on);
+    $("#ov-play").onclick = () => setPlay(!play.on, 350, true);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && play.on) schedule(PLAY_MS); });
     setPlay(play.on, PLAY_HOLD);
     Object.keys(D).forEach((k) => {
@@ -386,26 +389,31 @@
   }
   const sliderPct = (i) => ov.days.length > 1 ? (i / (ov.days.length - 1) * 100) + "%" : "100%";
 
-  /* auto-play: steps through the last PLAY_DAYS days, holds on the latest day, then loops.
-     Starts on load (unless the user prefers reduced motion); dragging the slider, ‹ › or วันล่าสุด stops it. */
-  const PLAY_DAYS = 30, PLAY_MS = 900, PLAY_HOLD = 2500;
-  const play = { on: !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), t: 0 };
+  /* auto-play: steps through the last PLAY_DAYS days (~2 months), holds on the latest day, then loops.
+     Starts on load (unless the user prefers reduced motion). Dragging the slider / clicking the chart / ‹ › / วันล่าสุด
+     stops it; ▶ then plays on from the chosen day (and loops back to that day). */
+  const PLAY_DAYS = 60, PLAY_MS = 700, PLAY_HOLD = 2500;
+  const play = { on: !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), t: 0, from: null };
+  const playStart = () => { const L = ov.days.length, i = play.from ? ov.days.indexOf(play.from) : -1; return i >= 0 && i < L - 1 ? i : Math.max(0, L - PLAY_DAYS); };
   const ovVisible = () => !document.hidden && $("#ov-panel") && $("#ov-panel").offsetParent !== null;
   function schedule(ms) { clearTimeout(play.t); if (play.on) play.t = setTimeout(tick, ms); }
   function tick() {
     if (!play.on) return;
     const L = ov.days.length;
     if (!ovVisible() || L < 2) return schedule(PLAY_MS);   // paused while the overview is off-screen
-    const i = ov.days.indexOf(ov.day || ov.latest), start = Math.max(0, L - PLAY_DAYS);
-    const n = i < start || i >= L - 1 ? start : i + 1;
+    const i = ov.days.indexOf(ov.day || ov.latest);
+    const n = i < 0 || i >= L - 1 ? playStart() : i + 1;
     ov.day = ov.days[n]; renderOverview();
     schedule(n === L - 1 ? PLAY_HOLD : PLAY_MS);
   }
-  function setPlay(on, delay = PLAY_MS) {
+  function setPlay(on, delay = PLAY_MS, user = false) {
+    // pressing ▶ on a day other than the latest = "play from here"
+    if (on && user) { const d = ov.day || ov.latest; play.from = d && d !== ov.latest ? d : null; }
+    const was = play.on;
     play.on = on; clearTimeout(play.t);
+    if (was !== on && ov.days.length) renderOverview();   // refresh the play hint under the slider
     const b = $("#ov-play");
     if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", on ? "หยุดเล่นอัตโนมัติ" : "เล่นอัตโนมัติ"); b.title = on ? "หยุดเล่นอัตโนมัติ" : `เล่นอัตโนมัติ ${PLAY_DAYS} วันล่าสุด`; }
-    const st = $("#ov-play-state"); if (st) st.hidden = !on;
     if (on) schedule(delay);
   }
   function renderOverview() {
@@ -462,7 +470,10 @@
     $("#ov-latest").disabled = day === latest;
     const gaps = ov.days.length - dataDays.length;
     const nAll = uniq(rows.map((r) => r._name)).length;
-    $("#ov-cover").innerHTML = (play.on && ov.days.length > 1 ? `<span class="playing" id="ov-play-state">▶ เล่นอัตโนมัติ ${PLAY_DAYS} วันล่าสุด · ลากแถบเวลาหรือกด ❚❚ เพื่อหยุด</span>` : "")
+    const fromTxt = ov.days.length ? shortDate(keyDate(ov.days[playStart()])) : "";
+    $("#ov-cover").innerHTML = (ov.days.length > 1 ? (play.on
+        ? `<span class="playing">▶ กำลังเล่นอัตโนมัติ ${play.from ? "ตั้งแต่ " + fromTxt : `2 เดือนล่าสุด (ตั้งแต่ ${fromTxt})`} ถึงวันล่าสุด · ลากแถบเวลาเพื่อหยุดและเลือกวันเอง</span>`
+        : `<span class="playing">หยุดเล่นอยู่ · ลากแถบเวลาหรือคลิกกราฟเพื่อเลือกวัน แล้วกด ▶ เพื่อเล่นต่อจากวันนั้น</span>`) : "")
       + (ov.days.length
       ? `<span>ข้อมูล<b>${esc(v.l)}</b>${ov.area ? " ใน" + esc(ov.area.slice(2)) : ""} มีตั้งแต่ <b>${thDate(keyDate(ov.days[0]))}</b> ถึง <b>${thDate(keyDate(ov.days.at(-1)))}</b> · ${dataDays.length.toLocaleString()} จาก ${ov.days.length.toLocaleString()} วันมีข้อมูล</span>`
         + (gaps > 0 ? `<span class="warn">ไม่มีข้อมูล ${gaps.toLocaleString()} วันในช่วงนี้ (วันนั้นจุดบนแผนที่เป็นสีเทา และกราฟเว้นว่าง)</span>` : "")
@@ -501,7 +512,11 @@
 
     // map (latest values)
     const vals = withV.map((r) => val(r, v)), vlo = Math.min(...vals), vhi = Math.max(...vals);
-    $("#ov-map-title").textContent = `แผนที่${v.l} รายสถานี วันที่ ${day ? thDate(keyDate(day)) : "–"} · คลิกจุดเพื่อดูค่า`;
+    // badge on the map: what (variable + unit) / when (date + weekday) / where (area · stations · agency)
+    $("#ov-mb-var").textContent = `${v.l}${v.u ? ` (${v.u})` : ""} · ค่ารายสถานี`;
+    $("#ov-mb-date").innerHTML = day ? `${esc(thDate(keyDate(day)))}<small>${esc(keyDate(day).toLocaleDateString("th-TH", { weekday: "long" }))}${day === latest ? " · วันล่าสุดที่มีข้อมูล" : ""}</small>` : "–";
+    $("#ov-mb-where").innerHTML = `<b>${esc(ov.area ? ov.area.slice(2) : (ds === "mwa" ? "กรุงเทพฯ และปริมณฑล" : "ทั่วประเทศ"))}</b> · มีข้อมูล ${withV.length} จาก ${last.length} สถานี<br>${esc(info.agency)}`
+      + (day && !withV.length ? `<br><span class="mb-none">ไม่มีข้อมูลในวันนี้</span>` : "");
     const fitKey = ds + "|" + ov.area, refit = ov.fitKey !== fitKey;   // re-fit only when dataset/area changes, so play/drag keeps the user's zoom
     ov.fitKey = fitKey;
     plot("ov-map", last.map((r) => {
@@ -522,9 +537,10 @@
     if (ch && ov.chartKey === chartKey) { ch.options.plugins.dayMark = mark; ch.update("none"); }
     else {
       const m = new Map(dailyMeanV(rows, v).map((d) => [d.day, d.v]));
-      $("#ov-chart-title").textContent = `${v.l} เฉลี่ยรายวันของทุกสถานี${ov.area ? " ใน" + ov.area.slice(2) : ""} · ทุกวันในช่วงข้อมูล (ช่องว่าง = ไม่มีข้อมูล · เส้นประ = วันที่เลือก)`;
+      $("#ov-chart-title").textContent = `${v.l} เฉลี่ยรายวันของทุกสถานี${ov.area ? " ใน" + ov.area.slice(2) : ""} · ทุกวันในช่วงข้อมูล (ช่องว่าง = ไม่มีข้อมูล · เส้นประ = วันที่เลือก · คลิกกราฟเพื่อเลือกวัน)`;
       lineChart("ov-chart", ov.days, [{ label: v.l, color, data: ov.days.map((d) => m.has(d) ? m.get(d) : null) }],
-        { unit: v.u, dec: v.d, bar: !!v.bar, std, mark, gaps: true });
+        { unit: v.u, dec: v.d, bar: !!v.bar, std, mark, gaps: true,
+          onPick: (i) => { setPlay(false); ov.day = ov.days[i]; renderOverview(); } });
       ov.chartKey = chartKey;
       stdNote("ov-std", std);
     }

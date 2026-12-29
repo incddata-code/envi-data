@@ -438,7 +438,7 @@ body { background: var(--bg); }
 .var-pill:hover { border-color: var(--id); color: var(--ink); }
 .var-pill.on { background: var(--id); border-color: var(--id); color: #fff; font-weight: 500; }
 /* date slider */
-.ov-time { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 10px; padding: 12px 20px 10px; border-bottom: 1px solid var(--line); }
+.ov-time { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px 10px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
 .ov-time .lbl { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .ov-time .tbtn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--ink); font: 600 18px/1 var(--font); cursor: pointer; display: grid; place-items: center; padding: 0 0 2px; }
 .ov-time .tbtn:hover:not(:disabled) { border-color: var(--id); color: var(--id); }
@@ -474,7 +474,17 @@ body { background: var(--bg); }
 .b-side { grid-area: side; border-left: 1px solid var(--line); }
 .b-chart { grid-area: chart; border-top: 1px solid var(--line); }
 .b-rank { grid-area: rank; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
-.map.big { height: 420px; }
+.map.big { height: 520px; }
+/* map badge: what / when / where, always readable on top of the map */
+.map-wrap { position: relative; }
+.map-badge { position: absolute; top: 12px; right: 12px; z-index: 500; pointer-events: none; max-width: min(340px, 70%);
+  background: rgba(255,255,255,.94); border: 1px solid var(--line); border-left: 5px solid var(--id); border-radius: 14px; padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.map-badge .mb-var { font-size: 13px; font-weight: 600; color: var(--ink-2); line-height: 1.35; }
+.map-badge .mb-date { font-size: 24px; font-weight: 700; color: var(--ink); line-height: 1.25; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.map-badge .mb-date small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.map-badge .mb-where { font-size: 12px; color: var(--ink-2); line-height: 1.45; }
+.map-badge .mb-where b { color: var(--ink); font-weight: 600; }
+.map-badge .mb-none { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff1d6; border-radius: 8px; padding: 2px 8px; }
 .map-legend { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -565,7 +575,9 @@ body { background: var(--bg); }
 @media (max-width: 900px) {
   .ds-body { grid-template-columns: 1fr; grid-template-areas: "map" "side" "chart" "rank"; }
   .b-side, .b-rank { border-left: 0; border-top: 1px solid var(--line); }
-  .map.big { height: 320px; }
+  .map.big { height: 380px; }
+  .map-badge { top: 8px; right: 8px; padding: 7px 10px; }
+  .map-badge .mb-date { font-size: 18px; }
   .sumbar { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) { .scenes { grid-template-columns: 1fr; } }
