@@ -459,7 +459,7 @@
 
         <div class="card">
           <div class="card-title">ขอ API key</div>
-          <div class="card-sub">ข้อมูลชุดเดียวกับแบบฟอร์มดาวน์โหลด · ใช้ติดตามการใช้งานและพัฒนาการให้บริการข้อมูล</div>
+          <div class="card-sub">ใช้ติดตามการใช้งานและพัฒนาการให้บริการข้อมูล</div>
           <div id="api-key-out" class="key-out" hidden></div>
           <form id="api-form" novalidate>
             <label class="field">อีเมล*<input type="email" id="ak-email" placeholder="name@example.com" autocomplete="email"></label>
@@ -555,7 +555,7 @@
           <div class="card-title">สรุปคำขอ</div>
           <div class="summary-list" id="dl-summary"></div>
           <div class="summary-total"><span>จำนวนแถวทั้งหมด</span><b id="dl-total">0</b></div>
-          <button class="btn btn-dark block" id="dl-request">ขอดาวน์โหลดข้อมูล</button>
+          <button class="btn btn-dark block" id="dl-request">ดาวน์โหลดข้อมูล</button>
           <p class="muted small">ก่อนดาวน์โหลด ระบบจะขออีเมล หน่วยงาน และวัตถุประสงค์การใช้งาน เพื่อใช้ในการติดตามและพัฒนาการให้บริการข้อมูล</p>
         </div>
       </div>
@@ -573,47 +573,14 @@
     </div>
 
     <form id="dl-form" novalidate>
-      <h2 id="modal-title">กรอกข้อมูลผู้ขอใช้ข้อมูล</h2>
-      <p class="muted small">ข้อมูลที่ขอ: <span id="m-datasets"></span></p>
-
-      <label class="field">อีเมล*<input type="email" id="f-email" placeholder="name@example.com" autocomplete="email" required>
-        <span class="err" data-err="email">กรุณากรอกอีเมลให้ถูกต้อง</span></label>
-      <div class="row-2">
-        <label class="field">หน่วยงาน / สังกัด*<input type="text" id="f-org" placeholder="เช่น มหาวิทยาลัย…" required>
-          <span class="err" data-err="org">กรุณาระบุหน่วยงาน</span></label>
-        <label class="field">ประเภทหน่วยงาน*
-          <select id="f-orgtype" required>
-            <option value="">เลือก</option>
-            <option>หน่วยงานภาครัฐ</option>
-            <option>สถาบันการศึกษา</option>
-            <option>ภาคเอกชน</option>
-            <option>องค์กรไม่แสวงหากำไร</option>
-            <option>สื่อมวลชน</option>
-            <option>ประชาชนทั่วไป</option>
-          </select>
-          <span class="err" data-err="orgtype">กรุณาเลือกประเภท</span></label>
-      </div>
-      <label class="field">วัตถุประสงค์การใช้งาน*
-        <select id="f-purpose" required>
-          <option value="">เลือก</option>
-          <option>งานวิจัย / วิทยานิพนธ์</option>
-          <option>การเรียนการสอน</option>
-          <option>การวางแผนและนโยบาย</option>
-          <option>การพัฒนาแอปพลิเคชัน / ระบบ</option>
-          <option>ข่าวและการสื่อสาร</option>
-          <option>อื่น ๆ</option>
-        </select>
-        <span class="err" data-err="purpose">กรุณาเลือกวัตถุประสงค์</span></label>
-      <label class="field">รายละเอียดการนำไปใช้*<textarea id="f-detail" rows="2" placeholder="อธิบายสั้น ๆ ว่าจะนำข้อมูลไปใช้อย่างไร (อย่างน้อย 10 ตัวอักษร)"></textarea>
-        <span class="err" data-err="detail">กรุณาอธิบายอย่างน้อย 10 ตัวอักษร</span></label>
-
+      <h2 id="modal-title">ยืนยันก่อนดาวน์โหลด</h2>
+      <p class="muted small">ข้อมูลที่เลือก: <span id="m-datasets"></span></p>
       <div class="consent">
         <label class="check"><input type="checkbox" id="f-c1">
           <span>ข้าพเจ้าได้อ่านและทำความเข้าใจ <a href="#dictionary" data-close>คำอธิบายข้อมูล</a> รวมถึงข้อจำกัดของข้อมูลแล้ว</span></label>
         <label class="check"><input type="checkbox" id="f-c2">
           <span>ข้าพเจ้ารับทราบแหล่งที่มาของข้อมูล (กรมอุตุนิยมวิทยา กรมควบคุมมลพิษ การประปานครหลวง) รับทราบว่าเกณฑ์มาตรฐานที่แสดงบนกราฟใช้เพื่อการอ้างอิงเท่านั้น และจะอ้างอิงแหล่งที่มาทุกครั้งที่นำไปใช้หรือเผยแพร่</span></label>
       </div>
-
       <button type="submit" class="btn btn-dark block" id="f-submit" disabled>ยืนยันและดาวน์โหลด</button>
     </form>
 
