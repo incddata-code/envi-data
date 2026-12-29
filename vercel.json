@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/v1/*.js": {
+      "includeFiles": "assets/{engine,config,datasets}.js",
+      "maxDuration": 30
+    }
+  }
+}
