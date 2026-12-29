@@ -585,3 +585,33 @@ body { background: var(--bg); }
   h1 { font-size: 21px; }
   .updated { display: none; }
 }
+
+/* ================= API page & code snippets ================= */
+#view-api > .card, #view-api > .api-grid { margin-bottom: 18px; }
+#api-status .alert { margin: 0 0 16px; }
+#api-status code, .api-ref code, .code-note code, .hint code, .api-lead code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; background: var(--surface-2); border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px; color: var(--ink); white-space: nowrap; }
+.api-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.api-lead { font-size: 14px; line-height: 1.75; color: var(--ink-2); margin: 8px 0 12px; }
+.api-steps { margin: 0 0 4px; padding-left: 20px; font-size: 13.5px; line-height: 1.9; }
+.api-steps li::marker { color: var(--green); font-weight: 700; }
+.key-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+.key-box code { flex: 1; min-width: 0; font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; color: var(--ink); }
+.key-out { background: var(--accent-soft); border: 1px solid #c7e6cf; border-radius: 14px; padding: 12px 14px; margin: 10px 0 14px; }
+.key-out .key-box { background: #fff; }
+#api-form { margin-top: 12px; }
+.err-msg { color: var(--critical); font-size: 12px; margin-top: 8px; min-height: 1em; }
+.api-ref td { vertical-align: top; font-size: 13px; line-height: 1.65; }
+.api-ref td small { display: block; color: var(--muted); font-size: 11.5px; }
+.api-ref td:first-child { white-space: nowrap; }
+.api-ref code { white-space: normal; word-break: break-word; }
+.code-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+.code-tabs button { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--raised); color: var(--ink-2); cursor: pointer; }
+.code-tabs button:hover { border-color: var(--green); color: var(--ink); }
+.code-tabs button.on { background: var(--dark); border-color: var(--dark); color: #fff; }
+.code-wrap { position: relative; }
+.code-wrap pre { margin: 0; background: #0f1f18; color: #d9f2e1; border-radius: 14px; padding: 14px 16px; padding-right: 92px; overflow: auto; max-height: 340px;
+  font: 12.5px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+.code-wrap .code-copy { position: absolute; top: 8px; right: 8px; background: rgba(255,255,255,.92); }
+.code-note { font-size: 12px; color: var(--ink-2); margin-top: 8px; line-height: 1.7; }
+#b-api .card-sub a { font-weight: 600; }
+@media (max-width: 1100px) { .api-grid { grid-template-columns: 1fr; } }

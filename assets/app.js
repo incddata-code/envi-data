@@ -9,42 +9,12 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const num = (v) => { if (v === "" || v == null) return null; const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+  // shared with the API: parsing, stations, variables, table engine (assets/engine.js)
+  const EN = window.ENGINE;
+  const { num, pad, dayKey, keyDate, outDate, parseDate, A_PARAMS, R_PARAMS, T_PARAMS, REGIONS, REGION_OF, normProv, normRegion, airProv, stationInfo, VARS, val } = EN;
   const TH_M = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-  const pad = (n) => String(n).padStart(2, "0");
-  const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const dayLabel = (k) => { const [, m, d] = k.split("-"); return `${+d} ${TH_M[+m - 1]}`; };
   const thDate = (d) => d ? d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) : "–";
-  /* Dates: Google Sheets "Publish to web" writes dates in the sheet's locale
-   * (US locale → M/D/YYYY H:mm:ss). Detect day/month order per dataset. */
-  const SLASH_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/;
-  const ISO_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/;
-  function detectDateOrder(values) {
-    const forced = window.CONFIG && CONFIG.dateOrder;
-    if (forced === "dmy" || forced === "mdy") return forced;
-    let firstBig = false, secondBig = false;
-    for (const v of values) {
-      const m = String(v || "").trim().match(SLASH_RE);
-      if (!m) continue;
-      if (+m[1] > 12) firstBig = true;
-      if (+m[2] > 12) secondBig = true;
-      if (firstBig || secondBig) break;
-    }
-    return secondBig ? "mdy" : firstBig ? "dmy" : "mdy";
-  }
-  function parseDate(s, order = "dmy") {
-    s = String(s || "").trim();
-    let m = s.match(ISO_RE);
-    if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
-    m = s.match(SLASH_RE);
-    if (!m) return null;
-    const [d, mo] = order === "mdy" ? [+m[2], +m[1]] : [+m[1], +m[2]];
-    let y = +m[3]; if (y > 2400) y -= 543;               // พ.ศ. → ค.ศ.
-    const dt = new Date(y, mo - 1, d, +(m[4] || 0), +(m[5] || 0));
-    return isNaN(dt) || dt.getMonth() !== mo - 1 ? null : dt;
-  }
-  const keyDate = (k) => { const [y, m, d] = k.split("-"); return new Date(+y, +m - 1, +d); };
-  const outDate = (d, withTime) => d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}${withTime ? ` ${pad(d.getHours())}:${pad(d.getMinutes())}` : ""}` : "";
   const fmt = (v, d = 1) => v == null ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
   const hero = (v, d = 1, unit = "") => {
     if (v == null) return `–`;
@@ -71,11 +41,6 @@
   const AQI_NODATA = { label: "ไม่มีข้อมูล", color: "--nodata" };
   const aqiLevel = (v) => v == null ? AQI_NODATA : AQI_LEVELS.find((l) => v <= l.max);
   const aqiBadge = (v, compact) => { const l = aqiLevel(v); return `<span class="badge" style="--c:var(${l.color})" title="${l.label}">${v == null ? "" : `<b>${v}</b>&nbsp;`}${compact && v != null ? "" : l.label}</span>`; };
-  const airProv = (r) => String(r.areaTH || "").split(",").pop().trim().replace(/^จ\.\s*/, "");
-  const A_PARAMS = {
-    AQI: ["ดัชนีคุณภาพอากาศ (AQI)", "", 0], PM25: ["PM2.5", "µg/m³", 1], PM10: ["PM10", "µg/m³", 0],
-    O3: ["โอโซน (O₃)", "ppb", 0], CO: ["คาร์บอนมอนอกไซด์ (CO)", "ppm", 2], NO2: ["ไนโตรเจนไดออกไซด์ (NO₂)", "ppb", 0], SO2: ["ซัลเฟอร์ไดออกไซด์ (SO₂)", "ppb", 0]
-  };
 
   /* ---------- Standards ---------- */
   const STD = window.STANDARDS || {}, REFS = window.REFS || {};
@@ -112,60 +77,7 @@
     MeanSeaLevelPressure: ["ความกดอากาศ", "hPa", 1],
     WindSpeed: ["ความเร็วลม", "กม./ชม.", 1]
   };
-  const R_PARAMS = {
-    do: ["ออกซิเจนละลายน้ำ (DO)", "mg/L", 2], ph: ["pH", "", 2], ec: ["ค่าการนำไฟฟ้า (EC)", "µS/cm", 0],
-    temp: ["อุณหภูมิน้ำ", "°C", 1], salinity: ["ความเค็ม", "ppt", 2], tur: ["ความขุ่น", "NTU", 1],
-    bod: ["BOD", "mg/L", 2], cod: ["COD", "mg/L", 1], nh4n: ["แอมโมเนีย-ไนโตรเจน", "mg/L", 2]
-  };
-  const T_PARAMS = {
-    free_chlorine_mgL: ["คลอรีนอิสระคงเหลือ", "mg/L", 2], turbidity_NTU: ["ความขุ่น", "NTU", 3], pH: ["pH", "", 2],
-    conductivity_uScm: ["ค่าการนำไฟฟ้า", "µS/cm", 1], salinity_gL: ["ความเค็ม", "g/L", 3], chloride_mgL: ["คลอไรด์", "mg/L", 1]
-  };
-
-  /* ---------------- geography: province → region ---------------- */
-  const REGIONS = ["ภาคเหนือ", "ภาคตะวันออกเฉียงเหนือ", "ภาคกลาง", "ภาคตะวันออก", "ภาคตะวันตก", "ภาคใต้"];
-  const REGION_OF = {};
-  [
-    ["ภาคเหนือ", "เชียงราย เชียงใหม่ น่าน พะเยา แพร่ แม่ฮ่องสอน ลำปาง ลำพูน อุตรดิตถ์"],
-    ["ภาคตะวันออกเฉียงเหนือ", "กาฬสินธุ์ ขอนแก่น ชัยภูมิ นครพนม นครราชสีมา บึงกาฬ บุรีรัมย์ มหาสารคาม มุกดาหาร ยโสธร ร้อยเอ็ด เลย ศรีสะเกษ สกลนคร สุรินทร์ หนองคาย หนองบัวลำภู อำนาจเจริญ อุดรธานี อุบลราชธานี"],
-    ["ภาคกลาง", "กรุงเทพมหานคร กำแพงเพชร ชัยนาท นครนายก นครปฐม นครสวรรค์ นนทบุรี ปทุมธานี พระนครศรีอยุธยา พิจิตร พิษณุโลก เพชรบูรณ์ ลพบุรี สมุทรปราการ สมุทรสงคราม สมุทรสาคร สิงห์บุรี สุโขทัย สุพรรณบุรี สระบุรี อ่างทอง อุทัยธานี"],
-    ["ภาคตะวันออก", "จันทบุรี ฉะเชิงเทรา ชลบุรี ตราด ปราจีนบุรี ระยอง สระแก้ว"],
-    ["ภาคตะวันตก", "กาญจนบุรี ตาก ประจวบคีรีขันธ์ เพชรบุรี ราชบุรี"],
-    ["ภาคใต้", "กระบี่ ชุมพร ตรัง นครศรีธรรมราช นราธิวาส ปัตตานี พังงา พัทลุง ภูเก็ต ยะลา ระนอง สงขลา สตูล สุราษฎร์ธานี"]
-  ].forEach(([reg, list]) => list.split(" ").forEach((p) => { REGION_OF[p] = reg; }));
-  const normProv = (s) => {
-    s = String(s || "").trim().replace(/^จ\.\s*/, "").replace(/^จังหวัด\s*/, "");
-    if (/^(กรุงเทพ|กทม)/.test(s)) return "กรุงเทพมหานคร";
-    if (s === "อยุธยา") return "พระนครศรีอยุธยา";
-    return s;
-  };
-  const normRegion = (s) => { s = String(s || "").trim(); if (!s) return ""; return s.startsWith("ภาค") ? s : "ภาค" + s; };
-  // one common shape for every dataset: name / province / region / lat / lng
-  function stationInfo(key, r) {
-    if (key === "tmd") { const p = normProv(r.Province); return { name: r.StationNameThai, prov: p, reg: REGION_OF[p] || "ไม่ระบุภาค", lat: num(r.Latitude), lng: num(r.Longitude) }; }
-    if (key === "air") { const p = normProv(airProv(r)); return { name: r.nameTH, prov: p, reg: REGION_OF[p] || "ไม่ระบุภาค", lat: num(r.lat), lng: num(r.long) }; }
-    if (key === "pcd") { const p = normProv(r.province_name); return { name: r.station_name, prov: p, reg: REGION_OF[p] || normRegion(r.region_name) || "ไม่ระบุภาค", lat: num(r.lat), lng: num(r.lng) }; }
-    return { name: r.stationName || r.stationCode, prov: "เขตบริการ กปน.", reg: "ภาคกลาง", lat: num(r.latitude), lng: num(r.longitude) };
-  }
-
-  /* ---------------- variables shown on the overview & table builder ---------------- */
-  const VARS = {
-    tmd: [
-      { k: "MaxTemperature", l: "อุณหภูมิสูงสุด", u: "°C", d: 1, std: "MaxTemperature", worst: "hi" },
-      { k: "MinTemperature", l: "อุณหภูมิต่ำสุด", u: "°C", d: 1, std: "MinTemperature", worst: "lo" },
-      { k: "TempAvg", l: "อุณหภูมิเฉลี่ย", u: "°C", d: 1, worst: "hi", note: "คำนวณจาก (สูงสุด + ต่ำสุด) / 2",
-        f: (r) => { const a = num(r.MaxTemperature), b = num(r.MinTemperature); return a == null || b == null ? null : (a + b) / 2; } },
-      { k: "Temperature", l: "อุณหภูมิ 07:00 น.", u: "°C", d: 1, worst: "hi" },
-      { k: "Rainfall", l: "ปริมาณฝน 24 ชม.", u: "มม.", d: 1, std: "Rainfall", worst: "hi", bar: true },
-      { k: "RelativeHumidity", l: "ความชื้นสัมพัทธ์", u: "%", d: 0, worst: "hi" },
-      { k: "WindSpeed", l: "ความเร็วลม", u: "กม./ชม.", d: 1, worst: "hi" },
-      { k: "MeanSeaLevelPressure", l: "ความกดอากาศ", u: "hPa", d: 1, worst: "hi" }
-    ],
-    air: Object.entries(A_PARAMS).map(([k, v]) => ({ k, l: v[0], u: v[1], d: v[2], std: k, worst: "hi" })),
-    pcd: Object.entries(R_PARAMS).map(([k, v]) => ({ k, field: `avg_${k}_value`, l: v[0], u: v[1], d: v[2], std: k, worst: k === "do" ? "lo" : "hi" })),
-    mwa: Object.entries(T_PARAMS).map(([k, v]) => ({ k, l: v[0], u: v[1], d: v[2], std: k, worst: k === "free_chlorine_mgL" ? "lo" : "hi" }))
-  };
-  const val = (r, v) => v.f ? v.f(r) : num(r[v.field || v.k]);
+  // R_PARAMS / T_PARAMS / REGIONS / stationInfo / VARS / val now come from assets/engine.js
   const ID_COLOR = { tmd: "#eb6834", air: "#e87ba4", pcd: "#2a78d6", mwa: "#1baf7a" };
 
   // status classes per variable: [label, colour, test(v)] — first match wins
@@ -229,19 +141,7 @@
         catch (e) { console.warn("โหลด", key, "ไม่สำเร็จหลังลอง 3 ครั้ง ใช้ข้อมูลตัวอย่างแทน", e); }
       }
       if (!rows) { rows = window.SAMPLE_DATA[key]; state.live[key] = false; }
-      const df = D[key].dateField;
-      const order = detectDateOrder(rows.map((r) => r[df]));
-      const all = rows.map((raw) => {
-        const r = {};
-        for (const k in raw) r[k.trim()] = typeof raw[k] === "string" ? raw[k].trim() : raw[k];
-        const d = parseDate(r[df], order);
-        r._date = d; r._day = d ? dayKey(d) : "";
-        const si = stationInfo(key, r);
-        // ignore missing / placeholder coordinates (e.g. 0,0) so maps stay on Thailand
-        const geoOK = si.lat != null && si.lng != null && si.lat > 4 && si.lat < 22 && si.lng > 96 && si.lng < 107;
-        r._name = si.name; r._prov = si.prov; r._reg = si.reg; r._lat = geoOK ? si.lat : null; r._lng = geoOK ? si.lng : null;
-        return r;
-      }).filter((r) => r._date);
+      const all = EN.prepare(key, rows, D[key].dateField, window.CONFIG && CONFIG.dateOrder);
       const bad = rows.length - all.length;
       if (bad) console.warn(`${key}: ข้ามแถวที่อ่านวันที่ไม่ได้ ${bad} แถว`);
       state.full[key] = all;
@@ -1044,6 +944,7 @@
     river: ["แดชบอร์ด / กรมควบคุมมลพิษ", "คุณภาพน้ำแหล่งน้ำผิวดิน"],
     tap: ["แดชบอร์ด / การประปานครหลวง", "คุณภาพน้ำประปา"],
     builder: ["เครื่องมือ", "สร้างตารางข้อมูล"],
+    api: ["เครื่องมือ", "เชื่อมต่อข้อมูลผ่าน API"],
     dictionary: ["ข้อมูล", "คำอธิบายข้อมูล (Data dictionary)"],
     download: ["ข้อมูล", "ดาวน์โหลดข้อมูล"]
   };
@@ -1051,7 +952,7 @@
 
   function route() {
     const [view, sub] = (location.hash.slice(1) || "dashboard/overview").split("/");
-    const v = ["dashboard", "builder", "dictionary", "download"].includes(view) ? view : "dashboard";
+    const v = ["dashboard", "builder", "api", "dictionary", "download"].includes(view) ? view : "dashboard";
     $$(".view").forEach((el) => el.classList.toggle("active", el.id === "view-" + v));
     $$(".nav-item").forEach((a) => a.classList.toggle("active", a.dataset.route === v));
     let t = v;
@@ -1063,6 +964,8 @@
       RENDER[t]();
     } else if (v === "builder") {
       if (window.BUILDER) window.BUILDER.render(sub);
+    } else if (v === "api") {
+      if (window.APIUI) window.APIUI.render();
     } else if (v === "dictionary") {
       if (D[sub] || sub === "standards") dictKey = sub;
       renderDictionary();
@@ -1079,6 +982,7 @@
     await loadAll();
     initOverview(); initWeather(); initAir(); initRiver(); initTap(); initDownload(); initModal();
     if (window.BUILDER) window.BUILDER.init();
+    if (window.APIUI) window.APIUI.init();
     $$(".tab").forEach((b) => b.onclick = () => { location.hash = "dashboard/" + b.dataset.tab; });
     window.addEventListener("hashchange", route);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;

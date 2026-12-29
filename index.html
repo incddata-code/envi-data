@@ -38,6 +38,10 @@
         <svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zm0 6h8v10H3zm10 0h8v4h-8zm0 6h8v4h-8z"/></svg>
         สร้างตารางข้อมูล
       </a>
+      <a href="#api" data-route="api" class="nav-item">
+        <svg viewBox="0 0 24 24"><path d="M8.6 16.6 4 12l4.6-4.6L7.2 6 1.2 12l6 6zm6.8 0L20 12l-4.6-4.6L16.8 6l6 6-6 6zM10.5 19l3-14h2l-3 14z"/></svg>
+        เชื่อมต่อ API
+      </a>
       <a href="#dictionary" data-route="dictionary" class="nav-item">
         <svg viewBox="0 0 24 24"><path d="M6 2h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 4v2h9V6zm0 4v2h9v-2zm0 4v2h6v-2z"/></svg>
         คำอธิบายข้อมูล
@@ -412,17 +416,114 @@
               <div><div class="card-title">ตัวอย่างตาราง</div><div class="card-sub" id="b-prev-sub"></div></div>
               <div class="actions">
                 <button class="btn btn-ghost" id="b-link">คัดลอกลิงก์คำขอ</button>
+                <button class="btn btn-ghost" id="b-api-btn">&lt;/&gt; เรียกผ่าน API</button>
                 <button class="btn btn-ghost" id="b-save">บันทึกเป็นแม่แบบ</button>
                 <button class="btn btn-dark" id="b-dl">ดาวน์โหลด CSV</button>
               </div>
             </div>
             <div class="table-wrap"><table class="table" id="b-table"></table></div>
           </div>
+          <div class="card" id="b-api" hidden>
+            <div class="card-head">
+              <div><div class="card-title">เรียกตารางนี้ผ่าน API</div>
+                <div class="card-sub">ได้ตารางเดียวกับตัวอย่างด้านบน · ดึงข้อมูลล่าสุดจาก Google Sheet ทุกครั้งที่เรียก · <a href="#api">คู่มือ API และขอ key</a></div></div>
+              <button class="icon-btn" id="b-api-close" aria-label="ปิด">✕</button>
+            </div>
+            <div class="code-box" id="b-api-code"></div>
+          </div>
           <div class="card">
             <div class="card-head"><div><div class="card-title">แม่แบบที่บันทึกไว้</div><div class="card-sub">เก็บไว้ในเบราว์เซอร์นี้ · คลิกเพื่อโหลดการตั้งค่ากลับมาใช้ซ้ำ</div></div></div>
             <div class="tpl" id="b-tpl"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ---------- API ---------- -->
+    <section class="view" id="view-api">
+      <div id="api-status"></div>
+      <div class="api-grid">
+        <div class="card">
+          <div class="card-title">เชื่อมต่อข้อมูล EnviData จากโปรแกรมของคุณ</div>
+          <p class="api-lead">API ให้โปรแกรม (Python, R, Excel, Google Sheets, แอปพลิเคชัน) ดึง<b>ตารางข้อมูลที่ออกแบบเอง</b>ได้โดยตรง
+            ด้วยเงื่อนไขเดียวกับหน้า <a href="#builder">สร้างตารางข้อมูล</a> — เลือกชุดข้อมูล สถานี/จังหวัด/ภาค ช่วงวันที่ ความละเอียด การรวมกลุ่ม ตัวแปรและค่าสถิติ
+            และได้ข้อมูลล่าสุดทุกครั้งที่เรียก</p>
+          <ol class="api-steps">
+            <li><b>ขอ API key</b> — กรอกแบบฟอร์มด้านขวา (ครั้งเดียว)</li>
+            <li><b>ออกแบบตาราง</b> ที่หน้า <a href="#builder">สร้างตารางข้อมูล</a> แล้วกด <b>&lt;/&gt; เรียกผ่าน API</b></li>
+            <li><b>คัดลอกโค้ด</b> ไปใช้ใน Python, R, JavaScript หรือวางสูตรใน Excel / Google Sheets</li>
+          </ol>
+          <div class="sub-l">ที่อยู่ API (Base URL)</div>
+          <div class="key-box"><code id="api-base"></code></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ขอ API key</div>
+          <div class="card-sub">ข้อมูลชุดเดียวกับแบบฟอร์มดาวน์โหลด · ใช้ติดตามการใช้งานและพัฒนาการให้บริการข้อมูล</div>
+          <div id="api-key-out" class="key-out" hidden></div>
+          <form id="api-form" novalidate>
+            <label class="field">อีเมล*<input type="email" id="ak-email" placeholder="name@example.com" autocomplete="email"></label>
+            <div class="row-2">
+              <label class="field">หน่วยงาน / สังกัด*<input type="text" id="ak-org" placeholder="เช่น มหาวิทยาลัย…"></label>
+              <label class="field">ประเภทหน่วยงาน*
+                <select id="ak-orgtype"><option value="">เลือก</option><option>หน่วยงานภาครัฐ</option><option>สถาบันการศึกษา</option><option>ภาคเอกชน</option><option>องค์กรไม่แสวงหากำไร</option><option>สื่อมวลชน</option><option>ประชาชนทั่วไป</option></select></label>
+            </div>
+            <label class="field">วัตถุประสงค์การใช้งาน*
+              <select id="ak-purpose"><option value="">เลือก</option><option>งานวิจัย / วิทยานิพนธ์</option><option>การเรียนการสอน</option><option>การวางแผนและนโยบาย</option><option>การพัฒนาแอปพลิเคชัน / ระบบ</option><option>ข่าวและการสื่อสาร</option><option>อื่น ๆ</option></select></label>
+            <label class="field">รายละเอียดการนำไปใช้*<textarea id="ak-detail" rows="2" placeholder="อธิบายสั้น ๆ ว่าจะนำข้อมูลไปใช้อย่างไร (อย่างน้อย 10 ตัวอักษร)"></textarea></label>
+            <div class="consent">
+              <label class="check"><input type="checkbox" id="ak-c1"><span>ข้าพเจ้าได้อ่านและทำความเข้าใจ <a href="#dictionary">คำอธิบายข้อมูล</a> รวมถึงข้อจำกัดของข้อมูลแล้ว</span></label>
+              <label class="check"><input type="checkbox" id="ak-c2"><span>ข้าพเจ้ารับทราบแหล่งที่มาของข้อมูล (กรมอุตุนิยมวิทยา กรมควบคุมมลพิษ การประปานครหลวง) และจะอ้างอิงแหล่งที่มาทุกครั้งที่นำไปใช้หรือเผยแพร่ ตามข้อความอ้างอิงที่ API ส่งมาในช่อง <code>citation</code></span></label>
+            </div>
+            <button type="submit" class="btn btn-dark block" disabled>ขอ API key</button>
+            <div class="err-msg" id="ak-msg"></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">ตัวอย่างการเรียกใช้</div><div class="card-sub">ใช้หน้า <a href="#builder">สร้างตารางข้อมูล</a> เพื่อสร้างโค้ดของตารางที่คุณต้องการได้ทันที</div></div></div>
+        <div class="code-box" id="api-example"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">รายการ API</div>
+        <div class="table-wrap" style="max-height:none"><table class="table api-ref">
+          <thead><tr><th>คำขอ</th><th>ต้องใช้ key</th><th>ได้อะไร</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /api/v1/datasets</code></td><td>ไม่ต้อง</td><td>ชุดข้อมูล ตัวแปร หน่วย และ<b>ช่วงวันที่ที่มีข้อมูลของแต่ละตัวแปร</b></td></tr>
+            <tr><td><code>GET /api/v1/stations?ds=tmd</code></td><td>ไม่ต้อง</td><td>รายชื่อสถานี จังหวัด ภาค พิกัด วันแรก–วันล่าสุดที่มีข้อมูล (<code>&amp;format=csv</code> ได้)</td></tr>
+            <tr><td><code>GET /api/v1/data?ds=…</code></td><td><b>ต้องใช้</b></td><td>ตารางข้อมูลแบบกำหนดเอง เป็น JSON หรือ CSV</td></tr>
+            <tr><td><code>POST /api/v1/keys</code></td><td>ไม่ต้อง</td><td>ขอ API key (แบบฟอร์มด้านบนใช้คำขอนี้)</td></tr>
+          </tbody></table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">พารามิเตอร์ของ <code>/api/v1/data</code></div>
+        <div class="table-wrap" style="max-height:none"><table class="table api-ref">
+          <thead><tr><th>พารามิเตอร์</th><th>ค่าที่ใช้ได้</th><th>ค่าเริ่มต้น</th></tr></thead>
+          <tbody>
+            <tr><td><code>ds</code>*</td><td><code>tmd</code> สภาพอากาศ · <code>air</code> คุณภาพอากาศ · <code>pcd</code> คุณภาพน้ำแหล่งน้ำ · <code>mwa</code> คุณภาพน้ำประปา</td><td>–</td></tr>
+            <tr><td><code>key</code></td><td>API key (หรือส่งใน header <code>X-API-Key</code> ซึ่งปลอดภัยกว่า)</td><td>–</td></tr>
+            <tr><td><code>from</code>, <code>to</code></td><td>วันที่ ค.ศ. รูปแบบ <code>YYYY-MM-DD</code> เช่น <code>2026-03-01</code></td><td>30 วันล่าสุดที่มีข้อมูล</td></tr>
+            <tr><td><code>stations</code></td><td>ชื่อสถานีคั่นด้วยจุลภาค (ดูชื่อจาก <code>/stations</code>)</td><td rowspan="3">ทุกสถานี</td></tr>
+            <tr><td><code>provinces</code></td><td>ชื่อจังหวัดคั่นด้วยจุลภาค เช่น <code>เชียงใหม่,ลำพูน</code></td></tr>
+            <tr><td><code>regions</code></td><td><span id="api-regions"></span></td></tr>
+            <tr><td><code>grain</code></td><td><code>day</code> รายวัน · <code>week</code> รายสัปดาห์ (เริ่มวันจันทร์) · <code>month</code> รายเดือน · <code>year</code> รายปี</td><td><code>day</code></td></tr>
+            <tr><td><code>group</code></td><td><code>station</code> รายสถานี · <code>province</code> รวมรายจังหวัด · <code>region</code> รวมรายภาค · <code>all</code> รวมทั้งหมด</td><td><code>station</code></td></tr>
+            <tr><td><code>combine</code></td><td>วิธีรวมหลายสถานีในกลุ่มเดียวกัน: <span id="api-combine"></span></td><td><code>mean</code></td></tr>
+            <tr><td><code>vars</code></td><td><code>ตัวแปร:สถิติ:สถิติ</code> คั่นตัวแปรด้วยจุลภาค เช่น <code>MaxTemperature:mean:max,MinTemperature:min</code><br>
+              ค่าสถิติ: <span id="api-stats"></span><br><small>รายวันมี 1 ค่าต่อวัน จึงไม่ต้องใส่สถิติ เช่น <code>vars=do,ph</code></small></td><td>ตัวแปรแรก</td></tr>
+            <tr><td><code>format</code></td><td><code>json</code> หรือ <code>csv</code> · CSV เพิ่ม <code>header=th</code> เพื่อใช้หัวตารางภาษาไทย (เปิดใน Excel ได้)</td><td><code>json</code></td></tr>
+            <tr><td><code>q</code></td><td>แทนพารามิเตอร์ทั้งหมดด้วย JSON ของ “ลิงก์คำขอ” จากหน้าสร้างตารางข้อมูล</td><td>–</td></tr>
+          </tbody></table></div>
+        <div class="hint">ผลลัพธ์ JSON มี <code>records</code> (ข้อมูล), <code>fields</code> (ชื่อคอลัมน์ หน่วย ทศนิยม), <code>warnings</code> (ข้อควรระวัง เช่น ข้อมูลไม่ครบช่วง),
+          <code>citation</code> (ข้อความอ้างอิง) · ขอได้ไม่เกิน 100,000 แถวและ 10 ปีต่อครั้ง · ค่าที่ไม่มีข้อมูลเป็น <code>null</code></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ชื่อตัวแปรของแต่ละชุดข้อมูล</div>
+        <div class="table-wrap" style="max-height:none"><table class="table api-ref" id="api-vars"></table></div>
       </div>
     </section>
 
@@ -536,7 +637,9 @@
 <script src="assets/datasets.js"></script>
 <script src="assets/standards.js"></script>
 <script src="assets/sample-data.js"></script>
+<script src="assets/engine.js"></script>
 <script src="assets/app.js"></script>
 <script src="assets/builder.js"></script>
+<script src="assets/api-ui.js"></script>
 </body>
 </html>

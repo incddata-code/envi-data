@@ -8,117 +8,50 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
 
-  const STATS = [["mean", "เฉลี่ย"], ["max", "สูงสุด"], ["min", "ต่ำสุด"], ["sum", "รวม"], ["n", "จำนวนวันที่มีข้อมูล"]];
-  const COMBINE = [["mean", "ค่าเฉลี่ย"], ["median", "ค่ามัธยฐาน"], ["min", "ค่าต่ำสุด"], ["max", "ค่าสูงสุด"]];
-  const GRAIN = { day: "วัน", week: "สัปดาห์", month: "เดือน", year: "ปี" };
-  const GROUP = { station: "รายสถานี", province: "รวมรายจังหวัด", region: "รวมรายภาค", all: "รวมทั้งหมด" };
+  // definitions & the table computation live in assets/engine.js (shared with the API)
+  const EN = window.ENGINE;
+  const { STATS, COMBINE, GRAIN, GROUP } = EN;
   const TPL_KEY = "envidata_templates";
   const PREVIEW_ROWS = 50;
 
   let E, B;   // E = shared app API, B = builder state
-  const statName = (s) => STATS.find((x) => x[0] === s)[1];
-  const combName = () => COMBINE.find((c) => c[0] === B.combine)[1];
+  const statName = EN.statName;
+  const combName = () => EN.combName(B.combine);
   const vars = () => E.VARS[B.ds];
   const daily = () => B.grain === "day";
 
   /* ---------------- helpers ---------------- */
-  const range = (ds) => { const d = E.state.full[ds].map((r) => r._day).sort(); return [d[0], d[d.length - 1]]; };
-  const shift = (iso, days) => { const d = E.keyDate(iso); d.setDate(d.getDate() + days); return E.dayKey(d); };
-  function stationList(ds) {
-    const m = new Map();
-    E.state.full[ds].forEach((r) => { if (r._name && !m.has(r._name)) m.set(r._name, { name: r._name, prov: r._prov, reg: r._reg }); });
-    const ri = (g) => { const i = E.REGIONS.indexOf(g); return i < 0 ? 99 : i; };
-    return [...m.values()].sort((a, b) => ri(a.reg) - ri(b.reg) || a.prov.localeCompare(b.prov, "th") || a.name.localeCompare(b.name, "th"));
-  }
+  const range = (ds) => EN.dayRange(E.state.full[ds]);
+  const shift = EN.shiftDay;
+  const stCache = new Map();
+  const stationList = (ds) => { const rows = E.state.full[ds]; let c = stCache.get(ds); if (!c || c.rows !== rows) { c = { rows, list: EN.stationList(rows) }; stCache.set(ds, c); } return c.list; };
   const inRegions = () => stationList(B.ds).filter((s) => B.regions.includes(s.reg));
-  function periodOf(day) {
-    if (B.grain === "day") return day;
-    const d = E.keyDate(day);
-    if (B.grain === "week") { const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return E.dayKey(d); }   // Monday
-    if (B.grain === "month") return day.slice(0, 7);
-    return day.slice(0, 4);
-  }
-  function periodLabel(p) {
-    if (B.grain === "day") return E.outDate(E.keyDate(p));
-    if (B.grain === "week") { const a = E.keyDate(p), b = E.keyDate(p); b.setDate(b.getDate() + 6); return `${E.outDate(a)}–${E.outDate(b)}`; }
-    if (B.grain === "month") return `${p.slice(5, 7)}/${p.slice(0, 4)}`;
+  const expectedPeriods = () => EN.expectedPeriods(B.from, B.to, B.grain);
+  const query = () => ({ ds: B.ds, stations: B.stations, from: B.from, to: B.to, grain: B.grain, group: B.group, combine: B.combine, vars: B.vars });
+
+  /* ---------------- core computation (same engine as /api/v1/data) ---------------- */
+  const compute = () => EN.displayTable(EN.compute(E.state.full[B.ds], vars(), query()));
+
+  /* ---------------- the same request as /api/v1/data parameters ---------------- */
+  function apiParams() {
+    const p = { ds: B.ds, from: B.from, to: B.to, grain: B.grain };
+    if (B.group !== "station") { p.group = B.group; p.combine = B.combine; }
+    const allRegs = EN.uniq(stationList(B.ds).map((s) => s.reg)), inReg = inRegions();
+    if (B.stations.length !== inReg.length) p.stations = B.stations.join(",");        // a hand-picked subset
+    else if (B.regions.length < allRegs.length) p.regions = B.regions.join(",");      // whole regions
+    p.vars = vars().filter((v) => (B.vars[v.k] || []).some((s) => !daily() || s === "mean"))
+      .map((v) => daily() ? v.k : [v.k, ...B.vars[v.k]].join(":")).join(",");
     return p;
   }
-  function expectedPeriods() {
-    if (!B.from || !B.to || B.from > B.to) return 0;
-    const s = new Set(); let d = B.from, guard = 0;
-    while (d <= B.to && guard++ < 40000) { s.add(periodOf(d)); d = shift(d, 1); }
-    return s.size;
+  let apiOpen = false;
+  function renderApi() {
+    const card = $("#b-api"); if (!card) return;
+    card.hidden = !apiOpen;
+    if (!apiOpen || !window.APIUI) return;
+    const p = apiParams();
+    window.APIUI.codeBox($("#b-api-code"), p, p.stations && B.stations.length > 40 ? "เลือกสถานีจำนวนมาก ลิงก์จะยาว · ถ้าต้องการทั้งภาค ให้เลือกด้วยปุ่มภาคแทน" : "");
   }
-  const agg = {
-    mean: (a) => a.reduce((s, x) => s + x, 0) / a.length,
-    max: (a) => Math.max(...a), min: (a) => Math.min(...a),
-    sum: (a) => a.reduce((s, x) => s + x, 0), n: (a) => a.length,
-    median: (a) => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
-  };
-  const columns = () => { const c = []; vars().forEach((v) => (B.vars[v.k] || []).forEach((s) => { if (!daily() || s === "mean") c.push([v, s]); })); return c; };
-  const colName = (v, s) => `${daily() ? "" : statName(s) + " "}${v.l}${v.u && s !== "n" ? ` (${v.u})` : ""}`;
-
-  /* ---------------- core computation ---------------- */
-  function compute() {
-    const cols = columns(), sel = new Set(B.stations);
-    const info = new Map(stationList(B.ds).map((s) => [s.name, s]));
-    const rows = E.state.full[B.ds].filter((r) => sel.has(r._name) && r._day >= B.from && r._day <= B.to);
-    // 1) one value per station per day (average if a station reports several times a day)
-    const perDay = new Map();               // name|day → {v.k: [values]}
-    rows.forEach((r) => {
-      const key = r._name + "|" + r._day;
-      const o = perDay.get(key) || {};
-      vars().forEach((v) => { const x = E.val(r, v); if (x != null) (o[v.k] = o[v.k] || []).push(x); });
-      perDay.set(key, o);
-    });
-    // 2) station × period → list of daily values per variable
-    const sp = new Map();                   // name|period → {v.k: [daily values]}
-    perDay.forEach((o, key) => {
-      const [name, day] = key.split("|"), k2 = name + "|" + periodOf(day);
-      const t = sp.get(k2) || {};
-      Object.entries(o).forEach(([vk, a]) => (t[vk] = t[vk] || []).push(agg.mean(a)));
-      sp.set(k2, t);
-    });
-    // 3) station-level statistics
-    const stationRows = [];
-    sp.forEach((t, k2) => {
-      const [name, period] = k2.split("|"), s = info.get(name) || { prov: "", reg: "" };
-      const values = cols.map(([v, st]) => t[v.k] && t[v.k].length ? agg[st](t[v.k]) : null);
-      stationRows.push({ name, prov: s.prov, reg: s.reg, period, values });
-    });
-    let out;
-    if (B.group === "station") {
-      out = stationRows.sort((a, b) => a.period.localeCompare(b.period) || a.prov.localeCompare(b.prov, "th") || a.name.localeCompare(b.name, "th"))
-        .map((r) => [periodLabel(r.period), r.name, r.prov, ...r.values]);
-    } else {
-      // 4) combine stations inside each group with the chosen method
-      const gk = (r) => B.group === "province" ? r.prov : B.group === "region" ? r.reg : "ทุกสถานีที่เลือก";
-      const g = new Map();
-      stationRows.forEach((r) => { const k = gk(r) + "|" + r.period; (g.get(k) || g.set(k, []).get(k)).push(r); });
-      out = [...g.entries()].map(([k, list]) => {
-        const [name, period] = k.split("|");
-        const values = cols.map((_, i) => { const a = list.map((r) => r.values[i]).filter((x) => x != null); return a.length ? agg[B.combine](a) : null; });
-        return { period, name, n: list.length, values };
-      }).sort((a, b) => a.period.localeCompare(b.period) || a.name.localeCompare(b.name, "th"))
-        .map((r) => [periodLabel(r.period), r.name, r.n, ...r.values]);
-    }
-    const head = [daily() ? "วันที่" : "ช่วงเวลา"].concat(
-      B.group === "station" ? ["สถานี", "จังหวัด"] : [B.group === "province" ? "จังหวัด" : B.group === "region" ? "ภาค" : "กลุ่ม", "จำนวนสถานี"],
-      cols.map(([v, s]) => colName(v, s)));
-    const decs = cols.map(([v, s]) => s === "n" ? 0 : v.d);
-    const fixed = head.length - cols.length;
-    // round values for output
-    out.forEach((r) => { for (let i = fixed; i < r.length; i++) if (r[i] != null) r[i] = +r[i].toFixed(decs[i - fixed]); });
-    return { head, rows: out, cols, fixed, decs };
-  }
-
-  /* ---------------- describe the request (summary, log, citation) ---------------- */
-  function describe(cols) {
-    const regs = B.regions.length === stationList(B.ds).map((s) => s.reg).filter((x, i, a) => a.indexOf(x) === i).length ? "ทุกภาค" : B.regions.join(", ");
-    return `${regs} ${B.stations.length} สถานี · ${E.outDate(E.keyDate(B.from))}–${E.outDate(E.keyDate(B.to))} · ราย${GRAIN[B.grain]} · ${GROUP[B.group]}` +
-      (B.group !== "station" ? ` (รวมด้วย${combName()})` : "") + ` · ${cols.map(([v, s]) => colName(v, s)).join(", ")}`;
-  }
+  const describe = (cols) => EN.describe(query(), stationList(B.ds), cols);
 
   /* ---------------- render: builder controls ---------------- */
   function renderBuilder() {
@@ -208,7 +141,9 @@
       ? `แสดง ${Math.min(PREVIEW_ROWS, res.rows.length)} จาก ${res.rows.length.toLocaleString()} แถว · ไฟล์ที่ดาวน์โหลดมีทุกแถว`
       : (!res.cols.length ? "ยังไม่ได้เลือกตัวแปร" : !B.stations.length ? "ยังไม่ได้เลือกสถานี" : "ไม่มีข้อมูลตามเงื่อนไขที่เลือก");
     $("#b-dl").disabled = !res.rows.length || !res.cols.length;
+    $("#b-api-btn").disabled = !res.cols.length || !B.stations.length;
     renderTemplates();
+    renderApi();
   }
   const render = () => { renderBuilder(); renderResult(); };
 
@@ -259,6 +194,13 @@
           () => { t.textContent = "✓ คัดลอกลิงก์แล้ว"; setTimeout(() => t.textContent = "คัดลอกลิงก์คำขอ", 1800); },
           () => prompt("คัดลอกลิงก์นี้", url));
         return;
+      } else if (t.id === "b-api-btn" || t.id === "b-api-close") {
+        apiOpen = t.id === "b-api-btn" ? !apiOpen : false;
+        renderApi();
+        if (apiOpen) $("#b-api").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      } else if (t.closest("#b-api-code")) {
+        return;                                // code tabs handle their own clicks
       } else if (t.id === "b-dl") {
         if (!last || !last.rows.length) return;
         const f = `EnviData_${E.D[B.ds].file}_custom_${B.from}_${B.to}.csv`;
