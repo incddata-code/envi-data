@@ -824,41 +824,22 @@
     modalSets = keys.length ? keys : ["tmd"];
     modalCustom = custom;
     $("#m-datasets").textContent = custom ? `${D[modalSets[0]].title} · ตารางที่กำหนดเอง (${custom.rows.length.toLocaleString()} แถว)` : modalSets.map((k) => D[k].title).join(", ");
+    // plain downloads: only the 2 consent boxes (no personal details — those are for API keys only)
+    $("#f-c1").checked = $("#f-c2").checked = false; consentOk();
     $("#dl-form").hidden = false; $("#dl-done").hidden = true;
     $("#modal").classList.add("open"); $("#modal").setAttribute("aria-hidden", "false");
-    setTimeout(() => $("#f-email").focus(), 50);
-    validate(false);
   }
   function closeModal() { $("#modal").classList.remove("open"); $("#modal").setAttribute("aria-hidden", "true"); }
+  const consentOk = () => { const ok = $("#f-c1").checked && $("#f-c2").checked; $("#f-submit").disabled = !ok; return ok; };
 
-  const F = () => ({
-    email: $("#f-email").value.trim(), org: $("#f-org").value.trim(), orgtype: $("#f-orgtype").value,
-    purpose: $("#f-purpose").value, detail: $("#f-detail").value.trim(), c1: $("#f-c1").checked, c2: $("#f-c2").checked
-  });
-  const touched = new Set();
-  function validate(show = true) {
-    const f = F();
-    const ok = {
-      email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email), org: f.org.length >= 2, orgtype: !!f.orgtype,
-      purpose: !!f.purpose, detail: f.detail.length >= 10
-    };
-    Object.entries(ok).forEach(([k, v]) => {
-      const field = $(`[data-err="${k}"]`).closest(".field");
-      field.classList.toggle("invalid", show && touched.has(k) && !v);
-    });
-    const all = Object.values(ok).every(Boolean) && f.c1 && f.c2;
-    $("#f-submit").disabled = !all;
-    return all;
-  }
   function initModal() {
-    const map = { "f-email": "email", "f-org": "org", "f-orgtype": "orgtype", "f-purpose": "purpose", "f-detail": "detail" };
-    Object.entries(map).forEach(([id, k]) => {
-      const el = document.getElementById(id);
-      el.addEventListener("blur", () => { touched.add(k); validate(); });
-      el.addEventListener("input", () => validate());
-      el.addEventListener("change", () => { touched.add(k); validate(); });
+    ["f-c1", "f-c2"].forEach((id) => document.getElementById(id).addEventListener("change", consentOk));
+    $("#dl-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!consentOk()) return;
+      showFiles();
+      $("#dl-form").hidden = true; $("#dl-done").hidden = false;
     });
-    ["f-c1", "f-c2"].forEach((id) => document.getElementById(id).addEventListener("change", () => validate()));
     $$("[data-close]").forEach((b) => b.addEventListener("click", closeModal));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
     document.addEventListener("click", (e) => {
@@ -867,32 +848,13 @@
       const k = b.getAttribute("data-open-download");
       if (k) { e.preventDefault(); openModal([k]); } else { location.hash = "download"; }
     });
-    $("#dl-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      Object.values(map).forEach((k) => touched.add(k));
-      if (!validate()) return;
-      submitRequest();
-    });
     $("#copy-cite").onclick = () => { navigator.clipboard?.writeText($("#cite-text").textContent); $("#copy-cite").textContent = "คัดลอกแล้ว"; };
   }
 
-  function submitRequest() {
-    const f = F();
+  function showFiles() {
     const onDlPage = $("#view-download").classList.contains("active");
     const C = modalCustom;
     const from = C ? C.from : onDlPage ? $("#dl-from").value : "", to = C ? C.to : onDlPage ? $("#dl-to").value : "";
-    const record = {
-      timestamp: new Date().toISOString(), email: f.email, organization: f.org, organization_type: f.orgtype,
-      purpose: f.purpose, purpose_detail: f.detail,
-      datasets: C ? `${D[modalSets[0]].file} [ตารางกำหนดเอง: ${C.desc}]` : modalSets.map((k) => D[k].file).join(", "),
-      date_from: from, date_to: to, accepted_dictionary: f.c1, accepted_source: f.c2
-    };
-    // log
-    try { const log = JSON.parse(localStorage.getItem("envidata_download_log") || "[]"); log.push(record); localStorage.setItem("envidata_download_log", JSON.stringify(log)); } catch (_) {}
-    if (window.CONFIG && CONFIG.logEndpoint) {
-      fetch(CONFIG.logEndpoint, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(record) }).catch(() => {});
-    }
-    // files
     if (C) {
       $("#dl-files").innerHTML = `<div class="file"><div><div class="n">${esc(C.filename)}</div><div class="s">${C.rows.length.toLocaleString()} แถว · ${esc(D[modalSets[0]].agency)}</div></div>
         <button class="btn btn-dark sm" data-get-custom>ดาวน์โหลด</button></div>`;
@@ -911,7 +873,6 @@
     $("#cite-text").textContent = modalSets.map((k) => `${D[k].agency}. ${D[k].title} (${D[k].api}) [ชุดข้อมูล]. สืบค้นเมื่อ ${today}, จาก ${D[k].url}`).join("\n")
       + (C ? `\nประมวลผลผ่าน EnviData: ${C.desc}` : "");
     $("#copy-cite").textContent = "คัดลอก";
-    $("#dl-form").hidden = true; $("#dl-done").hidden = false;
   }
 
   function downloadCSV(key, from, to) {
