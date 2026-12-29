@@ -824,12 +824,22 @@
     modalSets = keys.length ? keys : ["tmd"];
     modalCustom = custom;
     $("#m-datasets").textContent = custom ? `${D[modalSets[0]].title} · ตารางที่กำหนดเอง (${custom.rows.length.toLocaleString()} แถว)` : modalSets.map((k) => D[k].title).join(", ");
-    showFiles();   // plain downloads need no request form (only API keys do)
+    // plain downloads: only the 2 consent boxes (no personal details — those are for API keys only)
+    $("#f-c1").checked = $("#f-c2").checked = false; consentOk();
+    $("#dl-form").hidden = false; $("#dl-done").hidden = true;
     $("#modal").classList.add("open"); $("#modal").setAttribute("aria-hidden", "false");
   }
   function closeModal() { $("#modal").classList.remove("open"); $("#modal").setAttribute("aria-hidden", "true"); }
+  const consentOk = () => { const ok = $("#f-c1").checked && $("#f-c2").checked; $("#f-submit").disabled = !ok; return ok; };
 
   function initModal() {
+    ["f-c1", "f-c2"].forEach((id) => document.getElementById(id).addEventListener("change", consentOk));
+    $("#dl-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!consentOk()) return;
+      showFiles();
+      $("#dl-form").hidden = true; $("#dl-done").hidden = false;
+    });
     $$("[data-close]").forEach((b) => b.addEventListener("click", closeModal));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
     document.addEventListener("click", (e) => {

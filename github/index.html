@@ -572,11 +572,22 @@
       <button class="icon-btn" data-close aria-label="ปิด">✕</button>
     </div>
 
-    <div class="done" id="dl-done">
-      <div class="done-icon" aria-hidden="true">✓</div>
-      <h2 id="modal-title">พร้อมดาวน์โหลด</h2>
+    <form id="dl-form" novalidate>
+      <h2 id="modal-title">ยืนยันก่อนดาวน์โหลด</h2>
       <p class="muted small">ข้อมูลที่เลือก: <span id="m-datasets"></span></p>
-      <p class="muted small">ก่อนนำไปใช้ โปรดอ่าน <a href="#dictionary" data-close>คำอธิบายข้อมูล</a> และข้อจำกัดของข้อมูล เกณฑ์มาตรฐานบนกราฟใช้เพื่ออ้างอิงเท่านั้น และกรุณาอ้างอิงแหล่งที่มาทุกครั้งที่นำไปใช้หรือเผยแพร่</p>
+      <div class="consent">
+        <label class="check"><input type="checkbox" id="f-c1">
+          <span>ข้าพเจ้าได้อ่านและทำความเข้าใจ <a href="#dictionary" data-close>คำอธิบายข้อมูล</a> รวมถึงข้อจำกัดของข้อมูลแล้ว</span></label>
+        <label class="check"><input type="checkbox" id="f-c2">
+          <span>ข้าพเจ้ารับทราบแหล่งที่มาของข้อมูล (กรมอุตุนิยมวิทยา กรมควบคุมมลพิษ การประปานครหลวง) รับทราบว่าเกณฑ์มาตรฐานที่แสดงบนกราฟใช้เพื่อการอ้างอิงเท่านั้น และจะอ้างอิงแหล่งที่มาทุกครั้งที่นำไปใช้หรือเผยแพร่</span></label>
+      </div>
+      <button type="submit" class="btn btn-dark block" id="f-submit" disabled>ยืนยันและดาวน์โหลด</button>
+    </form>
+
+    <div class="done" id="dl-done" hidden>
+      <div class="done-icon" aria-hidden="true">✓</div>
+      <h2>พร้อมดาวน์โหลด</h2>
+      <p class="muted small">คลิกเพื่อดาวน์โหลดแต่ละไฟล์</p>
       <div class="file-list" id="dl-files"></div>
       <div class="cite">
         <div class="cite-head"><b>ตัวอย่างการอ้างอิง</b><button class="btn btn-ghost sm" id="copy-cite">คัดลอก</button></div>
